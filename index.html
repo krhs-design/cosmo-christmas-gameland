@@ -306,7 +306,7 @@ const AUTO_SEC=60, END_IDLE=20, SP_SEC=6;
 // lines chosen by the organiser so the sticker stays rare (an auto-play bot playing near-perfectly averaged about 20,000 per game)
 // rhythm: one line per difficulty (かんたん/ふつう/むずかしい), about 65% of a perfect run
 // rhythm かんたん has no score line: the sticker is for catching every present ぴったり (see Rhythm.prizeOk)
-const PRIZE={catch:28000,chimney:40000,race:25000,rhythm:[Infinity,16500,32000],survivor:40000,puzzle:15000};
+const PRIZE={catch:28000,chimney:40000,race:25000,rhythm:[Infinity,16500,32000],survivor:40000,puzzle:15000,tree:6000};
 const prizeLine=()=>{const p=PRIZE[G().id];return Array.isArray(p)?p[ch]:p};
 let prizeShown=false,endIdle=END_IDLE,prizeHold=false;
 // optional real sticker design (img/sticker.png); if the file isn't there the character sticker is drawn instead
@@ -315,21 +315,21 @@ let startT=0;
 // trait (catch game only): frz = seconds frozen, spd = move speed, star = extra star chance
 // special: in catch, magnet/slow/wide as named; in the other games every special is x2 plus an easier rule
 const CH=[
-  {name:'コスモなぽりたん',img:'img/napo.png',full:'img/napo_full.png',ride:'img/napo_sleigh.png',say:['やったー！','うれしい！','ゲット！','ありがと！'],
+  {name:'コスモなぽりたん',img:'img/napo.png',full:'img/napo_full.png',happy:'img/napo_full_happy.png',sad:'img/napo_full_sad.png',ride:'img/napo_sleigh.png',say:['やったー！','うれしい！','ゲット！','ありがと！'],
    trait:'あったか',tdesc:'ゆきだまで こおる じかんが はんぶん',frz:.55,spd:1,star:0,
-   sp:'ナポリタン・ハリケーン',sdesc:'アイテムを ぜんぶ すいよせる',chim:'プレゼントが えんとつに すいこまれる',race:'たつまきで そらを とぶ！ そらの アイテムを ゲット',surv:'キラキラを ぜんぶ すいよせる',puz:'つぎの 3ぱつが にじいろに！ どの いろとも くっつく',magnet:1,noSnow:'present',col:'#e9783a'},
+   sp:'ナポリタン・ハリケーン',sdesc:'アイテムを ぜんぶ すいよせる',chim:'プレゼントが えんとつに すいこまれる',race:'たつまきで そらを とぶ！ そらの アイテムを ゲット',surv:'キラキラを ぜんぶ すいよせる',puz:'つぎの 3ぱつが にじいろに！ どの いろとも くっつく',tree:'たつまきで ツリーが かってに ぐんぐん のびる！',magnet:1,noSnow:'present',col:'#e9783a'},
   {name:'ネコーヒー',img:'img/neko.png',full:'img/neko_full.png',ride:'img/neko_sleigh.png',say:['にゃ！','いいにゃ〜','ふふん','ゲットにゃ'],
    trait:'ねこの目',tdesc:'ほしが よく でる',frz:1.1,spd:1,star:.1,
-   sp:'コーヒーブレイク',sdesc:'ゆっくり たくさん ふってくる＋×2',chim:'ゆっくり＋ぜんぶ きんの えんとつ',race:'じゃまものが ぜんぶ プレゼントに かわる＋×2',surv:'てきが ゆっくりに なる＋×2',puz:'うえから だんが おりてこない＋×2',slow:1,x2:1,col:'#a0714f'},
+   sp:'コーヒーブレイク',sdesc:'ゆっくり たくさん ふってくる＋×2',chim:'ゆっくり＋ぜんぶ きんの えんとつ',race:'じゃまものが ぜんぶ プレゼントに かわる＋×2',surv:'てきが ゆっくりに なる＋×2',puz:'うえから だんが おりてこない＋×2',tree:'コーヒーで ひとやすみ… じかんが とまる！',slow:1,x2:1,col:'#a0714f'},
   {name:'つかさん',img:'img/tsuka.png',ride:'img/tsuka_sleigh.png',say:['おす！','せいっ！','とりゃ！','よしっ！'],
    trait:'すばやい',tdesc:'うごくのが はやい',frz:1.1,spd:1.35,star:0,
-   sp:'からてチョップ',sdesc:'がめんの アイテムを いっきに ぜんぶ ゲット！',chim:'じどうで どんどん シュート',race:'まえの じゃまものを チョップで わる＋×2',surv:'がめんの てきを いっきに たおす＋×2',puz:'いちばん したの 2だんを いっきに わる',chop:1,wide:1,x2:1,noSnow:'star',col:'#d8352c'}
+   sp:'からてチョップ',sdesc:'がめんの アイテムを いっきに ぜんぶ ゲット！',chim:'じどうで どんどん シュート',race:'まえの じゃまものを チョップで わる＋×2',surv:'がめんの てきを いっきに たおす＋×2',puz:'いちばん したの 2だんを いっきに わる',tree:'チョップで 1かいが 2ばい のびる！',chop:1,wide:1,x2:1,noSnow:'star',col:'#d8352c'}
 ];
 // how to score big during each character's special, per game (shown under the special-move name band)
 const TIPS=[
-  {catch:'うごきまわって ぜんぶ すいよせよう！',chimney:'おとせば ぜったい はいる！ どんどん おとそう！',race:'そらの ほしや ベルを ぜんぶ とろう！',survivor:'キラキラを あつめて レベルアップ！',puzzle:'にじいろで たくさん つながる ところを ねらおう！'},
-  {catch:'ゆっくりの いまの うちに ぜんぶ とろう！ 2ばい！',chimney:'きんの えんとつを ねらおう！ 2ばい！',race:'じゃまものに ぶつかって プレゼント ゲット！ 2ばい！',survivor:'てきが ゆっくりの うちに どんどん たおそう！ 2ばい！',puzzle:'だんが おりてこない いまの うちに けそう！ 2ばい！'},
-  {catch:'アイテムが ふえたら チャンス！ 2ばい！',chimney:'じどうで シュート！ ほかの えんとつも ねらおう！',race:'じゃまものを わって ベルを とろう！ 2ばい！',survivor:'がめんの てきを いっきに やっつけろ！ 2ばい！',puzzle:'したの だんが きえて すっきり！'}
+  {catch:'うごきまわって ぜんぶ すいよせよう！',chimney:'おとせば ぜったい はいる！ どんどん おとそう！',race:'そらの ほしや ベルを ぜんぶ とろう！',survivor:'キラキラを あつめて レベルアップ！',puzzle:'にじいろで たくさん つながる ところを ねらおう！',tree:'かってに のびるよ！ いっしょに れんだ！'},
+  {catch:'ゆっくりの いまの うちに ぜんぶ とろう！ 2ばい！',chimney:'きんの えんとつを ねらおう！ 2ばい！',race:'じゃまものに ぶつかって プレゼント ゲット！ 2ばい！',survivor:'てきが ゆっくりの うちに どんどん たおそう！ 2ばい！',puzzle:'だんが おりてこない いまの うちに けそう！ 2ばい！',tree:'じかんが とまってる！ いまの うちに れんだ！'},
+  {catch:'アイテムが ふえたら チャンス！ 2ばい！',chimney:'じどうで シュート！ ほかの えんとつも ねらおう！',race:'じゃまものを わって ベルを とろう！ 2ばい！',survivor:'がめんの てきを いっきに やっつけろ！ 2ばい！',puzzle:'したの だんが きえて すっきり！',tree:'れんだ れんだ！ 2ばい！'}
 ];
 const ITEMS={present:{pt:100},cane:{pt:100},bell:{pt:200},star:{pt:500},snow:{pt:0}};
 const $=id=>document.getElementById(id);
@@ -340,6 +340,11 @@ const imgs=CH.map(c=>{const i=new Image();i.src=c.img;return i});
 // full-body art where a character has one (select cards, catch-game player, result); the face image stays for small icons and the sleigh seat
 const fulls=CH.map((c,i)=>{if(!c.full)return imgs[i];const im=new Image();im.src=c.full;return im});
 const fullSrc=c=>c.full||c.img;
+// optional expression art (happy / sad full-body pictures); characters without them keep their usual picture
+const moods=CH.map(c=>{const o={};for(const k of['happy','sad'])if(c[k]){o[k]=new Image();o[k].src=c[k]}return o});
+let mood=null,moodT=0;
+const setMood=(m,t)=>{mood=m;moodT=t};
+function faceIm(){const m=G().id==='catch'&&p.frz>0?'sad':moodT>0?mood:null,im=m&&moods[ch][m];return ok(im)?im:fulls[ch]}
 // each character already sitting in the sleigh (same sleigh as img/sleigh.png, facing right)
 const rides=CH.map(c=>{if(!c.ride)return null;const im=new Image();im.src=c.ride;return im});
 // sleigh art (all facing right); the hand-drawn shapes are kept as a fallback while these load
@@ -414,8 +419,8 @@ const sfx={
 // Each slot plays, in order of preference: a file the staff picked in "BGMせってい"
 // (kept in this browser's IndexedDB), else the file of this name next to index.html.
 // (the rhythm game plays its own songs from rhythm/)
-const SLOTS=[['title','タイトル'],['catch','プレゼントキャッチ'],['chimney','えんとつシュート'],['race','ソリジャンプ'],['survivor','スノーサバイバー'],['boss','かんちょう（ボス）'],['puzzle','オーナメントポップ']];
-const MUSIC={title:'Over_the_Snowy_Rooftops.mp3',catch:'Snowdrift_Scramble.mp3',chimney:'Above_The_Sleeping_Village.mp3',race:'Snowdrift_Racer.mp3',survivor:'Snowmen_on_the_Run.mp3',boss:'boss_kanchou.mp3',puzzle:'Sleigh_Bell_Parade.mp3'};
+const SLOTS=[['title','タイトル'],['catch','プレゼントキャッチ'],['chimney','えんとつシュート'],['race','ソリジャンプ'],['survivor','スノーサバイバー'],['boss','かんちょう（ボス）'],['puzzle','オーナメントポップ'],['tree','ツリーのびのび']];
+const MUSIC={title:'Over_the_Snowy_Rooftops.mp3',catch:'Snowdrift_Scramble.mp3',chimney:'Above_The_Sleeping_Village.mp3',race:'Snowdrift_Racer.mp3',survivor:'Snowmen_on_the_Run.mp3',boss:'boss_kanchou.mp3',puzzle:'Sleigh_Bell_Parade.mp3',tree:'The_Tinsel_Level.mp3'};
 const VOL={title:.45};
 const musicCache={},userTrack={}; // userTrack[id]={name,url}
 let music=null,musicId=null;
@@ -643,6 +648,7 @@ const comboTier=()=>combo>=25?3:combo>=15?2:combo>=5?1:0;
 function confetti(x,y,n){for(let i=0;i<n;i++)parts.push({x,y,vx:(Math.random()-.5)*520,vy:-150-Math.random()*380,l:.9,c:RAINBOW[i%6],r:3+Math.random()*3})}
 // every 10 combo: confetti rains from the top and a fanfare plays, both bigger as the combo grows
 function comboFanfare(n){
+  setMood('happy',1.4);
   const k=Math.min(4,n/10);
   for(let i=0;i<30+k*20;i++)parts.push({x:Math.random()*W,y:-10-Math.random()*H*.2,vx:(Math.random()-.5)*120,vy:Math.random()*120,l:1.6,c:RAINBOW[i%6],r:4+Math.random()*4});
   [N.C5,N.E5,N.G5,N.C6,N.E6,N.G6].slice(0,3+Math.ceil(k)).forEach((f,i)=>tone(f,.2,i*.07,'square',.07));
@@ -673,6 +679,7 @@ function award(base,x,y,label,x2){
   updHud();return pts;
 }
 function miss(x,y,txt){
+  if(combo>0||txt)setMood('sad',1.1);
   if(combo>0)sfx.miss();combo=0;
   if(txt)texts.push({x,y,txt,l:.8});
   updHud();
@@ -680,7 +687,7 @@ function miss(x,y,txt){
 // lose points (never below 0); the "-n" is always shown in big red text
 function penalty(n,x,y){
   if(mode!=='play')return;
-  score-=Math.min(score,n);updHud();
+  score-=Math.min(score,n);updHud();setMood('sad',1.1);
   texts.push({x,y,txt:'-'+n,l:1,big:1,col:'#ff4a3d'});
 }
 
@@ -789,7 +796,7 @@ const Catch={
     drawSleigh(g,sleigh.x*W,H*.2,Math.min(W,H)*.09,sleigh.dir);
     if(boss)drawDirector(g,boss.x,H*.3+Math.sin(elapsed*5)*6,S*1.5,boss.d); // below the HUD bars, under Santa's lane
     for(const it of items)drawItem(g,it.t,it.x,it.y,it.s,it.rot,it.col);
-    const im=fulls[ch],bob=Math.sin(elapsed*6)*S*.03,sq=p.sq*.12;
+    const im=faceIm(),bob=Math.sin(elapsed*6)*S*.03,sq=p.sq*.12;
     // keep the picture's own shape: a tall full-body figure gets a bit more height, same width budget
     const ar=im.naturalWidth&&im.naturalHeight?im.naturalWidth/im.naturalHeight:1,ih=ar<.95?S*1.15:S,iw=Math.min(S,ih*ar);
     g.fillStyle='rgba(11,26,61,.25)';g.beginPath();g.ellipse(p.x,p.y+S*.5,S*.42,S*.08,0,0,7);g.fill();
@@ -1471,7 +1478,7 @@ const Survivor={
       g.fillStyle=['#d8352c','#f6c445','#1f9a5a','#5ab2ff'][k%4];g.beginPath();g.arc(ox,oy,S*.13,0,7);g.fill();g.fillStyle='rgba(255,255,255,.6)';g.beginPath();g.arc(ox-S*.04,oy-S*.04,S*.04,0,7);g.fill()}
     // the player (blinks while invincible)
     if(this.throwT>0)this.throwT-=1/60;
-    const im=fulls[ch];if(ok(im)&&!(this.inv>0&&Math.sin(elapsed*30)>0)){const sq=this.throwT>0?.08:0,ih=S*1.05*(1-sq),iw=S*1.05*im.naturalWidth/im.naturalHeight*(1+sq);g.drawImage(im,this.x-iw/2,GY-ih,iw,ih)}
+    const im=faceIm();if(ok(im)&&!(this.inv>0&&Math.sin(elapsed*30)>0)){const sq=this.throwT>0?.08:0,ih=S*1.05*(1-sq),iw=S*1.05*im.naturalWidth/im.naturalHeight*(1+sq);g.drawImage(im,this.x-iw/2,GY-ih,iw,ih)}
     // life hearts right above the player's head (always in view), plus a red screen edge when hurt
     const hs=S*.2,hy0=GY-S*1.22;
     for(let k=0;k<this.maxHp;k++)drawHeart(g,this.x+(k-(this.maxHp-1)/2)*hs*1.15,hy0,hs,k<this.hp?'#ff4d6d':'rgba(255,255,255,.3)');
@@ -1655,14 +1662,135 @@ const Puzzle={
     if(this.rainbow>0){g.textAlign='center';g.textBaseline='middle';outlined('にじいろ ×'+this.rainbow,q.lx+q.R*3.2,q.ly+q.R*.4,S*.18,'#fff')}
     g.fillStyle='rgba(255,255,255,.15)';g.beginPath();g.arc(q.lx-q.R*3.2,q.ly+q.R*.4,q.R*.95,0,7);g.fill();drawOrnament(g,q.lx-q.R*3.2,q.ly+q.R*.4,q.R*.75,this.next);
     g.textAlign='center';g.textBaseline='middle';outlined('つぎ',q.lx-q.R*3.2,q.ly+q.R*1.7,S*.16,'#fff');
-    const im=fulls[ch];if(ok(im)){const ih=S*1.1,iw=ih*im.naturalWidth/im.naturalHeight;g.drawImage(im,q.right+S*.15,GY-ih,iw,ih)}
+    const im=faceIm();if(ok(im)){const ih=S*1.1,iw=ih*im.naturalWidth/im.naturalHeight;g.drawImage(im,q.right+S*.15,GY-ih,iw,ih)}
     drawBubble(q.right+S*.3,GY-S*1.3);
     const r=Math.min(W,H)*.045,by=H-r*1.1;
     arrowBtn(q.lx-S*1.6,by,r,-1,isL());starBtn(q.lx,by,r*.9,isD());arrowBtn(q.lx+S*1.6,by,r,1,isR());
   }
 };
 
-const GAMES=[Catch,Chimney,Race,Rhythm,Survivor,Puzzle];
+/* =================== GAME 7: tree (mash any button to grow the Christmas tree) ===================
+   Every press makes the tree taller; alternating blue / red grows it more. The score is the height (score / 10 = metres).
+   The camera follows the top, so the scenery climbs from the town through the clouds and past the moon into space.
+   Specials: magnet = a whirlwind keeps growing it by itself, slow = the clock stops, chop = every press ×2. */
+const TREE_MILES=[[30,'やねを こえた！'],[100,'くもを つきぬけた！'],[200,'サンタさんと おなじ たかさ！'],[350,'おつきさまに とどいた！'],[500,'うちゅうに でた！'],[800,'ほしの せかい！'],[1200,'ぎんがの はてまで！']];
+const TREE_SKY=[[0,[19,42,92]],[150,[12,30,72]],[450,[3,5,16]]];
+const Tree={
+  id:'tree',name:'ツリーのびのび',desc:'ボタンを れんだして ツリーを のばそう！',unit:'れんだ',
+  hint:'どの ボタンでも いいよ！ れんだ！ れんだ！',hint2:'あおと あかを こうごに おすと もっと のびる！',sec:15,gmax:30,autoFire:.4,
+  thumb(c,w,h){const gr=c.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#03050f');gr.addColorStop(1,'#132a5c');c.fillStyle=gr;c.fillRect(0,0,w,h);
+    for(let i=0;i<24;i++){c.fillStyle='rgba(255,255,255,.8)';c.fillRect((i*73)%w,(i*41)%(h*.6),2,2)}
+    c.fillStyle='#ffeaa0';c.beginPath();c.arc(w*.82,h*.2,h*.1,0,7);c.fill();
+    c.fillStyle='rgba(255,255,255,.85)';for(const[x,y]of[[w*.15,h*.45],[w*.78,h*.55]]){c.beginPath();c.ellipse(x,y,h*.12,h*.05,0,0,7);c.ellipse(x+h*.08,y-h*.03,h*.08,h*.05,0,0,7);c.fill()}
+    c.fillStyle='#eef5ff';c.fillRect(0,h*.88,w,h*.12);c.fillStyle='#6b4226';c.fillRect(w*.47,h*.8,w*.06,h*.08);
+    for(let k=0;k<6;k++){const y0=h*.82-k*h*.12,ww=h*(.32-k*.035);c.fillStyle=k%2?'#1f9a5a':'#1f7a4a';c.beginPath();c.moveTo(w*.5-ww,y0);c.lineTo(w*.5,y0-h*.2);c.lineTo(w*.5+ww,y0);c.fill();
+      drawOrnament(c,w*.5-ww*.5,y0-h*.03,h*.025,k%4);drawOrnament(c,w*.5+ww*.45,y0-h*.04,h*.025,(k+2)%4)}
+    star(c,w*.5,h*.1,h*.07,'#f6c445');
+    c.fillStyle='rgba(255,255,255,.75)';for(const d of[-1,1]){const x=w*.5+d*w*.22;c.beginPath();c.moveTo(x,h*.25);c.lineTo(x-h*.06,h*.36);c.lineTo(x+h*.06,h*.36);c.fill();c.fillRect(x-h*.025,h*.36,h*.05,h*.12)}},
+  init(){this.hv=0;this.cam=0;this.lastDir=null;this.idle=0;this.presses=0;this.pop=0;this.mile=0;this.autoT=0;
+    // scenery: clouds between 60 and 170 m, a few crows lower down (x = fraction of the width, m = metres)
+    this.clouds=Array.from({length:9},(_,i)=>({x:(i*.37+.1)%1,m:60+i*13,s:.8+(i%3)*.3}));
+    this.crows=Array.from({length:4},(_,i)=>({x:i%2?.2:.8,m:40+i*14,ph:i}));
+    this.planets=Array.from({length:8},(_,i)=>({x:i%2?.22:.78,m:560+i*190,r:.5+(i*.37%1)*.6,k:i%4}))},
+  k(){return S*.012},                       // screen px per point of height
+  topW(){return S*1.7+this.hv*this.k()},    // world height of the tree top (px above the ground)
+  sy(wy){return GY+this.cam-wy},            // world height -> screen y
+  press(dir){if(mode!=='play'||cutT>0)return;this.tap(dir,false)},
+  tap(dir,auto){
+    const c=CH[ch],alt=!auto&&this.lastDir!==null&&dir!==this.lastDir;
+    if(!auto)this.lastDir=dir;
+    const base=(alt?15:10)*(spOn()&&c.chop?2:1);
+    this.idle=0;this.presses++;this.pop=1;
+    const ty=this.sy(this.topW()),nt=texts.length;award(base,W/2+(Math.random()-.5)*S*.8,ty-S*.3,'',false);
+    if(this.presses%4)texts.splice(nt,1); // only every 4th press shows its +points, so the top stays readable
+    const sc=[N.C5,N.D5,N.E5,N.G5,N.C6*.84,N.C6];tone(sc[this.presses%6]*(1+Math.min(1,score/8000)*.5),.07,0,'square',.05);
+    for(let i=0;i<3;i++)parts.push({x:W/2+(Math.random()-.5)*S*.6,y:ty+S*.2,vx:(Math.random()-.5)*260,vy:-120-Math.random()*200,l:.6,c:RAINBOW[(this.presses+i)%6],r:3+Math.random()*3});
+  },
+  update(dt,play){
+    // the height catches up smoothly with the score; the camera keeps the top a little above the middle
+    this.hv+=(score-this.hv)*Math.min(1,dt*8);
+    const want=Math.max(0,this.topW()-(GY-H*.42));this.cam+=(want-this.cam)*Math.min(1,dt*6);
+    if(this.pop>0)this.pop-=dt*5;
+    if(!play)return;
+    const c=CH[ch];
+    // coffee break: the clock stands still while the special lasts
+    if(spOn()&&c.slow)left+=dt;
+    // stop mashing for a moment and the combo ends
+    this.idle+=dt;if(this.idle>.7&&combo>0)miss();
+    // whirlwind special: the tree keeps growing by itself
+    if(spOn()&&c.magnet){this.autoT-=dt;if(this.autoT<=0){this.autoT=.16;this.tap(0,true)}
+      if(Math.random()<dt*30){const ty=this.sy(this.topW());parts.push({x:W/2+(Math.random()-.5)*S*2,y:ty+S*(Math.random()*2),vx:(Math.random()-.5)*300,vy:-300,l:.5,c:'#e9783a',r:3+Math.random()*3})}}
+    const m=score/10;
+    while(this.mile<TREE_MILES.length&&m>=TREE_MILES[this.mile][0]){
+      texts.push({x:W/2,y:H*.66,txt:TREE_MILES[this.mile][1],l:1.8,big:1,huge:1,col:'#4dc3ff'});sfx.star();comboFanfare(20);this.mile++}
+  },
+  resultText(){return `ツリーの たかさ ${fmt(Math.floor(score/10))}m・れんだ ${this.presses}かい`},
+  sky(m){let a=TREE_SKY[0],b=TREE_SKY[TREE_SKY.length-1];
+    for(let i=0;i<TREE_SKY.length-1;i++)if(m>=TREE_SKY[i][0]&&m<TREE_SKY[i+1][0]){a=TREE_SKY[i];b=TREE_SKY[i+1]}
+    const t=Math.max(0,Math.min(1,(m-a[0])/((b[0]-a[0])||1)));return a[1].map((v,i)=>Math.round(v+(b[1][i]-v)*t))},
+  draw(){
+    const k=this.k(),mOf=wy=>wy/k/10,mTop=mOf(this.cam+GY),mBot=mOf(this.cam+GY-H);
+    // sky colour by altitude (deep blue -> black space), with stars that brighten higher up
+    const cTop=this.sky(Math.max(0,mTop)),cBot=this.sky(Math.max(0,mBot)),gr=g.createLinearGradient(0,0,0,H);
+    gr.addColorStop(0,`rgb(${cTop})`);gr.addColorStop(1,`rgb(${cBot})`);g.fillStyle=gr;g.fillRect(0,0,W,H);
+    const space=Math.min(1,Math.max(0,(mBot-150)/300));
+    for(let i=0;i<70;i++){const x=(i*157.3)%W,y=((i*97.7+this.cam*.3)%H+H)%H,tw=.5+.5*Math.sin(elapsed*3+i);
+      g.globalAlpha=(.25+space*.75)*tw;g.fillStyle='#fff';g.fillRect(x,y,i%7?2:3,i%7?2:3)}
+    g.globalAlpha=1;
+    const at=m=>this.sy(m*10*k),vis=y=>y>-S*2&&y<H+S*2;
+    // town at the bottom: snow, houses with lit windows
+    const gy=this.sy(0);
+    if(gy<H+S){g.fillStyle='#eef5ff';g.fillRect(0,gy,W,H-gy+S);
+      for(let i=0;i<8;i++){const hx=W*(.04+i*.125),hw=S*.7,hh=S*(.55+(i%3)*.15);if(Math.abs(hx-W/2)<S*1.1)continue;
+        g.fillStyle=['#7a3b2e','#4a5a8a','#6b4a7a'][i%3];g.fillRect(hx,gy-hh,hw,hh);
+        g.fillStyle='#fff';g.beginPath();g.moveTo(hx-S*.08,gy-hh);g.lineTo(hx+hw/2,gy-hh-S*.35);g.lineTo(hx+hw+S*.08,gy-hh);g.fill();
+        g.fillStyle='#ffd86b';g.fillRect(hx+hw*.18,gy-hh*.7,hw*.22,hh*.25);g.fillRect(hx+hw*.6,gy-hh*.7,hw*.22,hh*.25)}}
+    for(const cr of this.crows){const y=at(cr.m);if(vis(y))drawCrow(g,W*cr.x+Math.sin(elapsed+cr.ph)*S*.3,y,S*.45,elapsed*8+cr.ph,0)}
+    // the sleighs fly past at 200 m, the moon at 350 m, planets in space
+    {const y=at(210);if(vis(y)&&ok(ART.santa_sleigh)){const w=S*2,h=w*ART.santa_sleigh.naturalHeight/ART.santa_sleigh.naturalWidth,x=((elapsed*W*.15)%(W+w*2))-w;g.drawImage(ART.santa_sleigh,x,y-h/2,w,h)}}
+    {const y=at(270);if(vis(y)&&ok(ART.director_sleigh)){const im=ART.director_sleigh,w=S*1.8,h=w*im.naturalHeight/im.naturalWidth,x=W-((elapsed*W*.12+W*.5)%(W+w*2))+w;
+      g.save();g.translate(x,y);g.scale(-1,1);g.drawImage(im,-w/2,-h/2,w,h);g.restore()}}
+    {const y=at(350),mr=S*1.3,mx=W*.78;if(vis(y)){const gl=g.createRadialGradient(mx,y,mr*.8,mx,y,mr*2);gl.addColorStop(0,'rgba(255,236,160,.35)');gl.addColorStop(1,'rgba(255,236,160,0)');
+      g.fillStyle=gl;g.beginPath();g.arc(mx,y,mr*2,0,7);g.fill();g.fillStyle='#ffeaa0';g.beginPath();g.arc(mx,y,mr,0,7);g.fill();
+      g.fillStyle='rgba(200,170,90,.35)';for(const[dx,dy,rr]of[[-.3,-.2,.18],[.25,.15,.22],[-.05,.4,.12]]){g.beginPath();g.arc(mx+dx*mr,y+dy*mr,rr*mr,0,7);g.fill()}}}
+    const PC=[['#ff9f6b','#c4532c'],['#7fd6ff','#2a6fb3'],['#c59bff','#6a3fb3'],['#9be37d','#3d8a2a']];
+    for(const pl of this.planets){const y=at(pl.m);if(!vis(y))continue;const r=S*pl.r,x=W*pl.x,c=PC[pl.k];
+      const pg=g.createRadialGradient(x-r*.3,y-r*.3,r*.1,x,y,r);pg.addColorStop(0,c[0]);pg.addColorStop(1,c[1]);g.fillStyle=pg;g.beginPath();g.arc(x,y,r,0,7);g.fill();
+      if(pl.k%2===0){g.strokeStyle='rgba(255,230,180,.7)';g.lineWidth=r*.12;g.beginPath();g.ellipse(x,y,r*1.7,r*.45,-.3,0,7);g.stroke()}}
+    for(const cl of this.clouds){const y=at(cl.m);if(!vis(y))continue;const x=W*cl.x,s=S*cl.s;g.fillStyle='rgba(255,255,255,.88)';
+      g.beginPath();g.ellipse(x,y,s*.9,s*.32,0,0,7);g.ellipse(x-s*.35,y-s*.18,s*.42,s*.3,0,0,7);g.ellipse(x+s*.3,y-s*.22,s*.5,s*.36,0,0,7);g.fill()}
+    // the tree: trunk, then layered tiers that narrow into a point at the top
+    const cx=W/2,top=this.topW(),trunkH=S*.35,bw=S*.85;
+    {const y=this.sy(trunkH);if(y<H+S){g.fillStyle='#6b4226';g.fillRect(cx-S*.16,y,S*.32,trunkH)}}
+    const tierH=S*.42,first=Math.max(0,Math.floor((this.cam-S*2-trunkH)/tierH));
+    for(let i=first;;i++){const wy0=trunkH+i*tierH;if(wy0>top)break;const y0=this.sy(wy0);if(y0<-S)break;
+      const fromTop=top-wy0,half=Math.min(bw,S*.25+fromTop*.42),tipY=this.sy(Math.min(top,wy0+tierH*1.6));
+      g.fillStyle=i%2?'#1f9a5a':'#1f7a4a';g.beginPath();g.moveTo(cx-half,y0);g.lineTo(cx,tipY);g.lineTo(cx+half,y0);g.closePath();g.fill();
+      g.fillStyle='rgba(255,255,255,.75)';g.fillRect(cx-half*.9,y0-3,half*1.8,4);
+      if(fromTop>tierH*1.2){drawOrnament(g,cx-half*.55,y0-tierH*.25,S*.09,i%4);drawOrnament(g,cx+half*.5,y0-tierH*.3,S*.09,(i+2)%4);
+        if(i%3===0)drawOrnament(g,cx,y0-tierH*.55,S*.08,(i+1)%4)}}
+    // star on top (bounces with every press), the player hugging the top, the height in metres
+    const ty=this.sy(top),bob=1+Math.max(0,this.pop)*.35;
+    g.fillStyle='rgba(255,225,77,.25)';g.beginPath();g.arc(cx,ty,S*.55*bob,0,7);g.fill();
+    star(g,cx,ty,S*.32*bob,'#f6c445');
+    const im=faceIm();if(ok(im)){const ih=S*.85,iw=ih*im.naturalWidth/im.naturalHeight;g.drawImage(im,cx-S*.95-iw/2,ty+S*.1,iw,ih)}
+    drawBubble(cx-S*.75,ty-S*.1);
+    g.textAlign='left';g.textBaseline='middle';outlined(fmt(Math.floor(this.hv/10))+'m',cx+S*.5,ty+S*.2,S*.34,'#fff');
+    // a ruler down the right side: a tick every 10 m, a label every 50 m
+    g.textAlign='right';
+    for(let m=Math.max(0,Math.floor(mBot/10)*10);m<=mTop+10;m+=10){const y=at(m);if(y<S*1.2||y>GY)continue;const big=m%50===0;
+      g.fillStyle='rgba(255,255,255,.6)';g.fillRect(W-S*(big?.45:.25),y-1.5,S*(big?.45:.25),3);if(big)outlined(m+'m',W-S*.55,y,S*.16,'#fff')}
+    g.textAlign='center';
+    // whirlwind around the tree during the napo special
+    if(spOn()&&CH[ch].magnet){g.strokeStyle='rgba(233,120,58,.6)';g.lineWidth=5;for(let j=0;j<4;j++){const yy=ty+S*(.4+j*.5),a=elapsed*10+j;g.beginPath();g.ellipse(cx,yy,S*(.7+j*.15),S*.15,0,a%(Math.PI*2),a%(Math.PI*2)+4);g.stroke()}}
+    // all three buttons work: show them pulsing so children keep mashing
+    const r=Math.min(W,H)*.045,by=H-r*1.2,beat=Math.sin(elapsed*16)>0;
+    arrowBtn(cx-S*1.6,by,r,-1,isL()||(mode==='play'&&beat&&this.idle>.4));starBtn(cx,by,r*.9,isD());arrowBtn(cx+S*1.6,by,r,1,isR()||(mode==='play'&&!beat&&this.idle>.4));
+    if(mode==='play'&&this.idle>.4)outlined('れんだ！',cx,by-r*1.9,S*.3,'#ffe14d');
+  }
+};
+
+const GAMES=[Catch,Chimney,Race,Rhythm,Survivor,Puzzle,Tree];
 const G=()=>GAMES[gi];
 
 /* ---------- screens ---------- */
@@ -1705,6 +1833,7 @@ function renderChars(){
       :gm.id==='race'?`<span class="t"><em>ひっさつわざ</em>：${c.sp}<br>${c.race}</span>`
       :gm.id==='survivor'?`<span class="t"><em>ひっさつわざ</em>：${c.sp}<br>${c.surv}</span>`
       :gm.id==='puzzle'?`<span class="t"><em>ひっさつわざ</em>：${c.sp}<br>${c.puz}</span>`
+      :gm.id==='tree'?`<span class="t"><em>ひっさつわざ</em>：${c.sp}<br>${c.tree}</span>`
       :gm.noSp?'' // games without a special (ornament pop) show just the character
       :`<span class="t"><em>ひっさつわざ</em>：${c.sp}<br>${c.chim}＋×2</span>`;
     return `<button class="card${i===sel?' sel':''}" data-c="${i}"><img src="${fullSrc(c)}" alt=""><b>${c.name}</b>${t}</button>`}).join('');
@@ -1727,7 +1856,7 @@ function toChar(){mode='csel';autoT=AUTO_SEC;gi=gsel;getMusic(GAMES[gsel].id);if
   $('oSel').querySelector('h2').textContent=G().selTitle||'だれと あそぶ？';renderChars();show('oSel');playTitle()}
 function start(i){
   ch=i;score=0;combo=0;maxCombo=0;hits=0;left=G().sec;cnt=3;lastCnt=3;parts=[];texts=[];
-  p.frz=0;p.say='';p.sayT=0;p.sq=0;gauge=0;spT=0;fullT=0;cutT=0;startT=0;prizeShown=false;
+  p.frz=0;p.say='';p.sayT=0;p.sq=0;moodT=0;gauge=0;spT=0;fullT=0;cutT=0;startT=0;prizeShown=false;
   G().init();mode='count';show('');stopMusic(false);
   $('hud').style.display='flex';$('sp').style.display=G().noSp?'none':'grid';$('quitBtn').style.display='flex';updHud();updSp();sfx.beep(false);
 }
@@ -1750,6 +1879,7 @@ function finish(){
   $('rPrize').hidden=!prize;$('rBack').hidden=prize;$('rStaff').hidden=!prize;$('rImg').hidden=prize;
   // the sticker picture: img/sticker.png if the staff added a real design, otherwise the player's character on a gold sticker
   const st=$('rStick');st.parentNode.classList.toggle('photo',ok(STICKER));st.src=ok(STICKER)?STICKER.src:CH[ch].img;
+  if((place<=3||prize)&&CH[ch].happy)$('rImg').src=CH[ch].happy;
   $('rPlace').innerHTML=`<em>${place}</em> い！`;
   $('rSub').textContent=`${S2.length}にん中　${gm.unit} ${hits}・さいだいコンボ ${maxCombo}`;
   $('rTitle').textContent=gm.name+' ランキング';
@@ -1772,14 +1902,14 @@ function updSp(){
 }
 function fire(){
   if(mode!=='play'||gauge<G().gmax||spT>0)return;
-  gauge=0;fullT=0;spT=SP_SEC;cutT=1.1;G().fire?.();
+  gauge=0;fullT=0;spT=SP_SEC;cutT=1.1;G().fire?.();setMood('happy',2.2);
   [N.C5,N.E5,N.G5,N.C6,N.E6,N.G6].forEach((f,i)=>tone(f,.2,i*.06,'square',.08));
   p.say=CH[ch].sp+'！';p.sayT=1.6;updSp();
 }
 
 /* ---------- main loop ---------- */
 function update(dt){
-  elapsed+=dt;
+  elapsed+=dt;if(moodT>0)moodT-=dt;
   if(lock&&!anyHeld())lock=false;
   for(const f of flakes){f.y+=f.v*dt;if(f.y>1){f.y=0;f.x=Math.random()}}
   p.sq=Math.max(0,p.sq-dt*4);if(p.sayT>0)p.sayT-=dt;
@@ -1900,6 +2030,14 @@ function drawDemo(id,t){
     if(flying){const q=Math.min(1,(k-.6)/.3);drawOrnament(g,lx,ly-(ly-(cy-u*.8+rr*1.8))*q,rr,0)}else drawOrnament(g,lx,ly,rr,0);
     if(k>.9){star(g,cx-u*.8+2*rr*2.1,cy-u*.8,u*.25,'#f6c445')}
     g.save();g.translate(lx,ly);g.rotate(ang+Math.PI/2);g.fillStyle='#f6c445';g.beginPath();g.moveTo(0,-rr*2.4);g.lineTo(-rr*.5,-rr*1.4);g.lineTo(rr*.5,-rr*1.4);g.fill();g.restore();
+  }else if(id==='tree'){
+    // blue and red flash in turn, fast, and the little tree shoots up
+    const on=Math.floor(t*8)%2,gh=u*(.3+k*1.1),base=cy+u*.75;
+    arrowBtn(cx-u*1.9,cy+u*.3,r,-1,on===0);arrowBtn(cx+u*1.9,cy+u*.3,r,1,on===1);
+    g.fillStyle='#6b4226';g.fillRect(cx-u*.06,base-u*.12,u*.12,u*.12);
+    g.fillStyle='#1f9a5a';g.beginPath();g.moveTo(cx-u*.4,base-u*.12);g.lineTo(cx,base-u*.12-gh);g.lineTo(cx+u*.4,base-u*.12);g.fill();
+    star(g,cx,base-u*.12-gh,u*.14,'#f6c445');
+    g.textAlign='center';g.textBaseline='middle';outlined('れんだ！',cx,cy-u*.95,u*.3,'#ffe14d');
   }else if(id==='survivor'){
     // blue/red move the player left and right while snowballs fly up at a snowman by themselves
     const leftNow=k<.5,ph=(k%.5)/.5,off=(leftNow?-1:1)*u*.7*Math.sin(ph*Math.PI),px=cx+off,py=cy+u*.55;
