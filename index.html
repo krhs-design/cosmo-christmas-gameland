@@ -1,0 +1,2062 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>コスモホール クリスマスゲームランド</title>
+<meta name="claude:search" content="子ども向けのクリスマスのミニゲーム集。落ちてくるプレゼントを受け止めるキャッチゲーム、ソリからプレゼントを落としてえんとつに入れるタイミングゲーム、ソリで障害物をジャンプして飛びこえるゲームの3つを、左右2つのボタンだけで遊ぶ。3人のキャラクターから選び、それぞれにとくせいと必殺技がある。待機画面にゲームごとのランキング、プレイ後に順位が出る、スクリーン投影向けのシンプルなゲーム。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+<style>
+:root{color-scheme:dark;--deep:#0b1a3d;--red:#d8352c;--gold:#f6c445;--snow:#fbfdff;--brown:#3a2418;--green:#1f9a5a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--deep);color:var(--snow);font:18px/1.5 "M PLUS Rounded 1c",system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+#stage{position:fixed;inset:0;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+h1,h2,h3{font-family:"Mochiy Pop One",sans-serif;margin:0;line-height:1.1}
+h1{font-size:clamp(34px,5.4vw,76px);text-shadow:0 6px 0 var(--red)}
+h1 small{display:block;font-size:.45em;color:var(--gold);text-shadow:0 3px 0 var(--red);margin-bottom:.25em}
+h2{font-size:clamp(28px,4vw,50px)}
+#hud{position:absolute;top:14px;left:16px;right:16px;display:none;gap:14px;align-items:center;pointer-events:none}
+.pill{background:rgba(11,26,61,.8);border:4px solid var(--gold);border-radius:999px;padding:4px 20px;font:clamp(22px,3vw,38px)/1.2 "Mochiy Pop One",sans-serif;white-space:nowrap}
+#combo{border-color:#fff}
+#combo.hot{border-color:var(--red);background:var(--red)}
+/* combo tiers: t2 (15+) pulses and glows, t3 (25+) flows in rainbow colours */
+@keyframes cpulse{50%{transform:scale(1.1);box-shadow:0 0 22px 6px rgba(255,220,90,.75)}}
+@keyframes rainbowflow{to{background-position:200% 0}}
+#combo.t2{animation:cpulse .55s ease-in-out infinite;border-color:var(--gold)}
+#combo.t3{border-color:#fff;background:linear-gradient(90deg,#ff4d6d,#ff9f43,#ffe14d,#5be37d,#4dc3ff,#a77bff,#ff4d6d);background-size:200% 100%;animation:cpulse .45s ease-in-out infinite,rainbowflow 1.2s linear infinite;text-shadow:0 2px 0 rgba(0,0,0,.45)}
+#bar{flex:1;height:22px;border-radius:999px;background:rgba(11,26,61,.8);border:4px solid #fff;overflow:hidden}
+#bar i{display:block;height:100%;width:100%;background:var(--gold)}
+#sp{position:absolute;left:50%;top:clamp(72px,10vh,96px);transform:translateX(-50%);width:min(60vw,520px);height:44px;border-radius:999px;background:rgba(11,26,61,.8);border:4px solid #fff;overflow:hidden;display:none;place-items:center;pointer-events:none}
+/* special gauge: a flowing rainbow with twinkling sparkles on top; faster and glowing when full / during the special */
+#sp i{position:absolute;left:0;top:0;bottom:0;width:0;overflow:hidden;
+  background:linear-gradient(90deg,#ff4d6d,#ff9f43,#ffe14d,#5be37d,#4dc3ff,#a77bff,#ff4d6d);background-size:200% 100%;animation:rainbowflow 3s linear infinite}
+#sp i::after{content:"";position:absolute;inset:0;
+  background-image:radial-gradient(circle,#fff 0 2px,transparent 3px),radial-gradient(circle,#fff 0 1.5px,transparent 2.5px),radial-gradient(circle,rgba(255,255,255,.9) 0 2.5px,transparent 3.5px);
+  background-size:46px 40px,31px 36px,58px 44px;background-position:0 4px,13px 22px,27px 12px;animation:twinkle 1.1s ease-in-out infinite alternate,drift 2.4s linear infinite}
+@keyframes twinkle{from{opacity:.25}to{opacity:1}}
+@keyframes drift{to{background-position:46px 4px,-18px 22px,85px 12px}}
+#sp span{position:relative;font:clamp(16px,2vw,24px)/1 "Mochiy Pop One",sans-serif;text-shadow:0 2px 0 rgba(0,0,0,.55),0 0 6px rgba(0,0,0,.4)}
+#sp.full{border-color:var(--gold);animation:blink .5s ease-in-out infinite;box-shadow:0 0 18px 4px rgba(255,225,77,.8)}
+#sp.full i,#sp.on i{animation:rainbowflow .9s linear infinite}
+#sp.on{border-color:var(--gold);box-shadow:0 0 22px 6px rgba(255,255,255,.7)}
+#quitBtn{position:absolute;right:16px;top:clamp(72px,10vh,96px);display:none;flex-direction:column;align-items:center;min-height:52px;padding:6px 18px;border:3px solid #fff;border-radius:18px;background:rgba(11,26,61,.8);color:#fff;font:18px/1.1 "Mochiy Pop One",sans-serif;cursor:pointer}
+#quitBtn small{font:12px/1.2 "M PLUS Rounded 1c",sans-serif;font-weight:800;opacity:.85;margin-top:3px}
+.ov{position:absolute;inset:0;display:none;padding:clamp(14px,2.6vw,36px);background:rgba(11,26,61,.6);overflow-y:auto;flex-direction:column;align-items:center;justify-content:center;gap:clamp(12px,2.4vh,28px);text-align:center}
+.ov.on{display:flex}
+.btnhint{display:inline-flex;align-items:center;gap:12px;font:clamp(20px,2.6vw,32px)/1.2 "Mochiy Pop One",sans-serif;background:var(--red);border-radius:999px;padding:10px 28px}
+.blink{animation:blink 1.4s ease-in-out infinite}
+/* opening "ボタンを おしてね": no red pill, just the two button pictures and the words */
+#oWait .btnhint{background:none;padding:6px 0;text-shadow:0 3px 0 var(--red),0 0 12px rgba(0,0,0,.4)}
+.key{display:inline-grid;place-items:center;width:1.6em;height:1.6em;border-radius:50%;background:var(--snow);color:var(--red);font-size:.9em}
+/* the two external arcade buttons: blue = left (◀), red = right (▶) */
+:root{--btnL:#2f7bff;--btnLd:#1a4fb8;--btnR:#ff3b30;--btnRd:#b3170f}
+.key.l,.key.r{color:#fff;border:3px solid #fff;box-shadow:0 4px 0 rgba(0,0,0,.35),inset 0 -4px 0 rgba(0,0,0,.18);text-shadow:0 1px 0 rgba(0,0,0,.3)}
+.key.l{background:radial-gradient(circle at 35% 30%,#8fbaff,var(--btnL) 55%,var(--btnLd))}
+.key.r{background:radial-gradient(circle at 35% 30%,#ff9d96,var(--btnR) 55%,var(--btnRd))}
+.btnhint .key.l,.btnhint .key.r,.btnhint .key.y{width:1.9em;height:1.9em}
+/* the 3rd key (けってい / スタート): yellow with a white star, like the star sticker on the real key */
+.key.y{position:relative;color:transparent;text-shadow:none;border:3px solid #fff;box-shadow:0 4px 0 rgba(0,0,0,.35),inset 0 -4px 0 rgba(0,0,0,.18);
+  background:radial-gradient(circle at 35% 30%,#fff3a6,#ffd21f 55%,#d99a00)}
+.key.y::before{content:"";position:absolute;inset:18%;background:#fff;
+  clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
+.pulse .key.y,.key.y.pulse{animation:press 1.2s infinite}
+/* the arrow is drawn as a CSS triangle so it sits exactly in the middle (font glyphs ◀▶ sit off-centre); the glyph stays for screen readers */
+.key.l,.key.r{position:relative;color:transparent;text-shadow:none}
+.key.l::before,.key.r::before{content:"";position:absolute;left:50%;top:50%;width:0;height:0;border-top:.36em solid transparent;border-bottom:.36em solid transparent}
+.key.r::before{border-left:.58em solid #fff;transform:translate(-38%,-50%)}
+.key.l::before{border-right:.58em solid #fff;transform:translate(-62%,-50%)}
+@keyframes blink{50%{opacity:.55}}
+@keyframes hop{50%{transform:translateY(-12px)}}
+/* title centred, characters split to its left and right */
+.wtop{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:clamp(10px,3vw,40px);width:min(100%,1300px)}
+.wtop .trio:first-child{justify-content:flex-end}.wtop h1{text-align:center}
+.trio{display:flex;gap:clamp(4px,1vw,14px)}
+.trio img{width:clamp(70px,8vw,130px);aspect-ratio:1;object-fit:contain;animation:hop 1.2s ease-in-out infinite}
+.trio img:nth-child(2){animation-delay:.3s}.trio img:nth-child(3){animation-delay:.6s}
+.boards{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:clamp(10px,1.8vw,24px);width:min(100%,1400px)}
+.rank{background:var(--snow);color:var(--brown);border-radius:24px;padding:clamp(10px,1.4vw,20px);box-shadow:0 7px 0 var(--red);text-align:start}
+.rank h3{color:var(--red);text-align:center;margin-bottom:8px;font-size:clamp(18px,2.2vw,30px)}
+.rank ol{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+.rank li{display:grid;grid-template-columns:1.9em 1.9em minmax(0,1fr) auto;align-items:center;gap:8px;padding:3px 8px;border-radius:12px;font:clamp(14px,1.6vw,24px)/1.2 "Mochiy Pop One",sans-serif}
+.rank li:nth-child(odd){background:#eef3fb}
+.rank li.me{background:var(--gold);outline:4px solid var(--red)}
+.rank .n{display:grid;place-items:center;width:1.7em;height:1.7em;border-radius:50%;background:#c9d5e6}
+.rank li:nth-child(1) .n.top{background:#f6c445}.rank li:nth-child(2) .n.top{background:#cfd8e3}.rank li:nth-child(3) .n.top{background:#e3a36b}
+.rank li img{width:1.9em;height:1.9em;object-fit:contain}
+.rank li .dif{width:1.9em;font-size:.62em;color:var(--gold);text-align:center;line-height:1;letter-spacing:-.1em}
+/* rhythm difficulty cards on the select screen */
+.card .diffStars{font:clamp(34px,5vw,72px)/1.2 "Mochiy Pop One",sans-serif;color:var(--gold);text-shadow:0 4px 0 var(--red);padding:clamp(20px,5vh,60px) 0 6px}
+.rank .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank .s{color:var(--red)}
+.rank .empty{text-align:center;padding:18px 0;font-weight:800;color:#8a6a55;font-size:clamp(14px,1.4vw,18px)}
+/* waiting-screen rankings: dark scoreboards, so they don't look like the white game cards on the next screen */
+.boardsTitle{font:clamp(18px,2vw,28px)/1 "Mochiy Pop One",sans-serif;color:var(--gold);letter-spacing:.1em;margin-bottom:calc(-1 * clamp(4px,1vh,14px))}
+.boards .rank{background:rgba(5,12,32,.72);color:var(--snow);border:none;box-shadow:none;border-radius:16px}
+.boards .rank h3{color:var(--gold);font-size:clamp(15px,1.7vw,22px)}
+.boards .rank li:nth-child(odd){background:rgba(255,255,255,.07)}
+.boards .rank .n{background:rgba(255,255,255,.18);color:var(--snow)}
+.boards .rank .n.top{color:var(--brown)}
+.boards .rank .s{color:var(--gold)}
+.boards .rank .empty{color:rgba(255,255,255,.65)}
+.rank .gap{text-align:center;color:#8a6a55;font-weight:800;line-height:1}
+.cards{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:clamp(12px,2vw,28px);width:min(100%,1280px);padding-top:26px}
+/* game select shows 3 cards per page (page 1 = the three main games); moving past the 3rd card slides to the next page */
+#gcards{display:flex;justify-content:center}
+/* opening boards: cover picture on top of each ranking; page dots under them */
+/* opening: 3 game cards per page, the pages take turns. Each card: game name, its cover on top (whole, never cropped;
+   it shrinks on short laptop screens), then 1位 on the left and 2位・3位 small on the right. */
+#boards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,1.6vw,24px);width:min(100%,175vh,1600px)}
+#boards .feat{display:grid;gap:clamp(4px,1vh,10px);align-content:start;min-width:0;background:rgba(5,12,32,.72);border-radius:18px;padding:clamp(8px,1.1vw,16px)}
+#boards .feat h3{font:clamp(15px,min(1.6vw,3.2vh),26px)/1.15 "Mochiy Pop One",sans-serif;color:var(--gold);text-align:center;margin:0}
+#boards .feat .cover{display:block;width:100%;height:auto;max-height:36vh;object-fit:contain;border-radius:12px}
+#boards .feat canvas.cover{position:static;inset:auto}
+#boards .feat .bot{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(6px,.8vw,12px);align-items:center}
+/* 1位: the face with the crown on its corner, then No. and score stacked (everything stays inside the box) */
+#boards .feat .first{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px;font-family:"Mochiy Pop One",sans-serif;min-width:0;
+  background:rgba(246,196,69,.16);border-radius:12px;padding:6px 8px 4px 10px;overflow:hidden}
+#boards .feat .first:not(.empty) .crown{position:absolute;left:2px;top:0;font-size:clamp(12px,min(1.3vw,2.6vh),20px)}
+#boards .feat .first.empty{display:flex;justify-content:center;align-items:center;gap:6px;min-height:100%}
+#boards .feat .first .crown{font-size:clamp(16px,min(1.9vw,3.6vh),30px);line-height:1}
+#boards .feat .first img{width:clamp(30px,min(3.6vw,7vh),64px);aspect-ratio:1;object-fit:contain}
+#boards .feat .first .dif{font-size:clamp(13px,min(1.4vw,2.8vh),22px);color:var(--gold)}
+#boards .feat .first .who{display:grid;min-width:0;line-height:1.1}
+#boards .feat .first .nm{font-size:clamp(11px,min(1vw,2vh),16px);color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#boards .feat .first .s{font-size:clamp(13px,min(1.5vw,2.9vh),26px);color:var(--gold);text-shadow:0 2px 0 var(--red);white-space:nowrap;overflow:hidden;text-overflow:clip}
+#boards .feat .rest{display:grid;gap:4px;min-width:0;list-style:none;margin:0;padding:0}
+#boards .feat .rest li{display:grid;grid-template-columns:1.6em 1.6em minmax(0,1fr) auto;align-items:center;gap:4px;padding:2px 6px;border-radius:10px;
+  background:rgba(255,255,255,.08);font:clamp(10px,min(.95vw,1.9vh),15px)/1.2 "Mochiy Pop One",sans-serif;color:var(--snow)}
+#boards .feat .rest li img{width:1.6em;height:1.6em;object-fit:contain}
+#boards .feat .rest li .dif{width:1.6em;font-size:.6em;color:var(--gold);text-align:center}
+#boards .feat .rest .n{display:grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;background:#cfd8e3;color:var(--brown)}
+#boards .feat .rest li:nth-child(2) .n{background:#e3a36b}
+#boards .feat .rest .s{color:var(--gold)}#boards .feat .rest .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#boards .feat .none{color:rgba(255,255,255,.65);font:clamp(10px,min(.95vw,1.9vh),15px)/1.4 "M PLUS Rounded 1c",sans-serif;font-weight:800;text-align:center}
+#boards.slideL .feat{animation:slideL .45s ease-out}
+@media (max-aspect-ratio:1/1){#boards{grid-template-columns:minmax(0,1fr)}}
+#oWait{gap:clamp(8px,1.8vh,22px)}
+#oWait h1{font-size:clamp(26px,min(4.6vw,7vh),70px)}
+#oWait .trio img{width:clamp(50px,min(6.5vw,10vh),120px)}
+#boards .rank{flex:0 0 calc((100% - 2 * clamp(10px,1.8vw,24px)) / 3)}
+#boards.slideL .rank{animation:slideL .45s ease-out}
+#bpage{display:flex;gap:12px;justify-content:center;margin-top:-6px}
+#bpage i{width:14px;height:14px;border-radius:50%;background:rgba(255,255,255,.3)}
+#bpage i.on{background:var(--gold)}
+#gcards .card{flex:0 0 calc((100% - 2 * clamp(12px,2vw,28px)) / 3)}
+#gcards .card.off{display:none}
+#gcards.slideL .card{animation:slideL .35s ease-out}
+#gcards.slideR .card{animation:slideR .35s ease-out}
+@keyframes slideL{from{transform:translateX(60%);opacity:0}}
+@keyframes slideR{from{transform:translateX(-60%);opacity:0}}
+#gpage{display:flex;gap:14px;justify-content:center;align-items:center;margin-top:-6px}
+#gpage i{width:16px;height:16px;border-radius:50%;background:rgba(255,255,255,.3)}
+#gpage i.on{background:var(--gold);box-shadow:0 0 0 4px rgba(255,225,77,.3)}
+#gpage .more{font:clamp(16px,1.8vw,24px)/1 "Mochiy Pop One",sans-serif;color:#fff;opacity:.8}
+/* let the picture keep its own 320x220 shape so the grid row is measured correctly (aspect-ratio + % width under-measured it) */
+#gcards .card canvas{aspect-ratio:auto;height:auto;max-height:none}
+.card{position:relative;background:var(--snow);color:var(--brown);border:8px solid transparent;border-radius:30px;padding:12px 10px 16px;cursor:pointer;font:inherit;transition:transform .15s}
+.card.sel{border-color:var(--gold);transform:scale(1.06);box-shadow:0 0 0 8px var(--red)}
+.card.sel::before{content:"これ！";position:absolute;top:-30px;left:50%;transform:translateX(-50%);background:var(--red);color:#fff;font:clamp(16px,1.8vw,24px)/1 "Mochiy Pop One",sans-serif;padding:8px 16px;border-radius:999px;white-space:nowrap}
+.card.back{background:#c9d5e6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.card.back .arr{font:clamp(30px,4vw,56px)/1 "Mochiy Pop One",sans-serif;color:var(--red)}
+.card.back b{margin:0;font-size:clamp(15px,1.8vw,24px)}
+.card img,.card canvas{position:static;width:100%;max-height:26vh;aspect-ratio:1;object-fit:contain;display:block}
+.card canvas{aspect-ratio:16/11;border-radius:18px}
+.card b{display:block;font:clamp(17px,2.4vw,32px)/1.2 "Mochiy Pop One",sans-serif;margin-top:8px}
+.card .t{display:block;margin-top:6px;font-weight:800;font-size:clamp(13px,1.45vw,18px);line-height:1.35;color:#6b4a35}
+.card .t em{font-style:normal;color:var(--red)}
+.row2{display:flex;gap:clamp(16px,3.5vw,52px);flex-wrap:wrap;justify-content:center;align-items:center;margin-top:clamp(18px,5vh,56px)}
+/* select screens: no coloured pills; the button pictures show what to do.
+   えらぶ = blue and red light up one after the other (press either), けってい = both light up together */
+.row2 .btnhint,#oEnd .btnhint{background:none;padding:6px 0;text-shadow:0 3px 0 var(--red),0 0 12px rgba(0,0,0,.4)}
+@keyframes press{0%,45%,100%{transform:scale(1);filter:brightness(1)}12%,33%{transform:scale(1.25);filter:brightness(1.45)}}
+/* keep えらぶ well apart from けってい so the two instructions don't read as one */
+.row2 .btnhint.alt{margin-right:clamp(60px,12vw,220px)}
+.row2 .card.back{margin-left:clamp(10px,2vw,40px)}
+.alt .key.l{animation:press 1.4s infinite}
+.alt .key.r{animation:press 1.4s infinite .7s}
+.both .key{animation:press 1.4s infinite}
+/* もどる sits next to けってい and is the 4th stop of the cursor */
+.row2 .card.back{flex-direction:row;padding:6px 22px 6px 16px;border-width:6px;border-radius:999px}
+.row2 .card.back .arr{font-size:clamp(24px,2.6vw,36px)}
+.row2 .card.back.sel{transform:scale(1.08)}
+.row2 .card.back.sel::before{top:-34px}
+.btnhint.go{background:var(--green)}
+#oEnd{flex-direction:row;flex-wrap:wrap;gap:clamp(20px,4vw,60px)}
+.el{display:flex;flex-direction:column;align-items:center;gap:clamp(6px,1.4vh,16px);flex:1 1 340px;max-width:600px}
+#oEnd .rank{flex:1 1 360px;max-width:560px}
+#rImg{width:min(16vw,22vh,220px);aspect-ratio:1;object-fit:contain;animation:hop 1.2s ease-in-out infinite}
+#rGame{font:clamp(18px,2.2vw,28px)/1.2 "Mochiy Pop One",sans-serif}
+#rScore{font:min(8vw,12vh,110px)/1 "Mochiy Pop One",sans-serif;white-space:nowrap;color:var(--gold);text-shadow:0 6px 0 var(--red)}
+#rPlace{font:min(4.4vw,7vh,56px)/1.1 "Mochiy Pop One",sans-serif}
+#rPlace em{font-style:normal;color:var(--gold);font-size:1.3em}
+#rSub{font-weight:800;font-size:clamp(16px,1.8vw,22px)}
+[hidden]{display:none!important}
+/* prize on the result screen (score over the game's PRIZE line): told with pictures —
+   a big wobbling sticker with the player's character on a spinning golden burst, and the director waving from his sleigh */
+#rPrize{display:flex;flex-direction:column;align-items:center;gap:6px}
+#rPrize .pz{display:flex;align-items:center;gap:clamp(10px,2vw,30px)}
+#rPrize .sticker{position:relative;width:min(22vh,190px);aspect-ratio:1;display:grid;place-items:center}
+#rPrize .sticker::before{content:"";position:absolute;inset:-28%;border-radius:50%;
+  background:repeating-conic-gradient(rgba(255,225,77,.85) 0 10deg,rgba(255,225,77,0) 10deg 20deg);
+  -webkit-mask:radial-gradient(circle,#000 30%,transparent 70%);mask:radial-gradient(circle,#000 30%,transparent 70%);animation:spin 6s linear infinite}
+#rPrize .sticker img{position:relative;width:100%;height:100%;object-fit:cover;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff7c2,#ffd34d 60%,#f0a81e);
+  border:8px solid #fff;box-shadow:0 0 0 6px #ff4d6d,0 10px 0 6px rgba(0,0,0,.25);animation:wobble 1.6s ease-in-out infinite}
+#rPrize .sticker.photo img{object-fit:contain;background:none;border:none;box-shadow:none;border-radius:0}
+#rPrize .kan{position:relative;display:flex;flex-direction:column;align-items:center}
+#rPrize .kan img{width:min(22vh,200px);scale:-1 1;animation:hop 1.2s ease-in-out infinite}
+#rPrize .bub{background:#fff;color:var(--brown);border-radius:18px;padding:6px 14px;font:clamp(15px,1.8vw,22px)/1.2 "Mochiy Pop One",sans-serif;white-space:nowrap;position:relative;margin-bottom:8px}
+#rPrize .bub::after{content:"";position:absolute;left:50%;bottom:-10px;border:10px solid transparent;border-top-color:#fff;border-bottom:0;transform:translateX(-50%)}
+#rPrize b{font:clamp(24px,3.2vw,44px)/1.1 "Mochiy Pop One",sans-serif;color:#ffe14d;text-shadow:0 3px 0 var(--red),0 0 14px rgba(255,225,77,.6);animation:tpulse .9s ease-in-out infinite}
+@keyframes tpulse{50%{transform:scale(1.08)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes wobble{0%,100%{transform:rotate(-8deg) scale(1)}50%{transform:rotate(8deg) scale(1.06)}}
+.staff{font-size:14px;opacity:.8;font-weight:500}
+#tools{position:absolute;right:10px;bottom:8px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+#tools button{min-height:44px;min-width:44px;padding:0 12px;border:0;border-radius:999px;background:rgba(255,255,255,.14);color:#fff;font:14px "M PLUS Rounded 1c",sans-serif;cursor:pointer}
+#bgmList{display:grid;gap:12px;width:min(900px,94vw)}
+.bgmRow{display:grid;grid-template-columns:9em 1fr auto auto auto;align-items:center;gap:10px;background:rgba(255,255,255,.12);border-radius:20px;padding:10px 14px;font-weight:800;font-size:clamp(14px,1.6vw,19px)}
+.bgmRow b{font-family:"Mochiy Pop One",sans-serif}
+.bgmRow .st{font-weight:500;opacity:.9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bgmRow .st.ok{color:var(--gold);opacity:1}
+.bgmRow button,.bgmRow label,#bgmClose{min-height:44px;padding:0 16px;border:0;border-radius:999px;background:var(--snow);color:var(--brown);font:800 15px "M PLUS Rounded 1c",sans-serif;cursor:pointer;display:inline-flex;align-items:center}
+.bgmRow label{background:var(--green);color:#fff}
+.bgmRow button.on{background:var(--gold)}
+.bgmRow button:disabled{opacity:.35;cursor:default}
+.bgmRow input{position:absolute;width:1px;height:1px;opacity:0}
+.bgmRow label:focus-within{outline:4px solid var(--gold);outline-offset:3px}
+#bgmClose{background:var(--red);color:#fff;font-size:18px;padding:0 28px}
+button:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
+@media(max-width:760px){.boards{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.trio img,#rImg,.blink,#sp.full,.alt .key,.both .key{animation:none}.card{transition:none}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv"></canvas>
+  <div id="hud"><span class="pill" id="sc">0てん</span><span class="pill" id="combo">コンボ 0</span><div id="bar"><i id="barI"></i></div><span class="pill" id="tm">45</span></div>
+  <div id="sp"><i id="spI"></i><span id="spT">ひっさつわざ</span></div>
+  <button id="quitBtn">やめる<small>スタッフ用（Esc）</small></button>
+
+  <section class="ov on" id="oWait">
+    <div class="wtop"><div class="trio"><img src="img/napo_full.png" alt="コスモなぽりたん"></div>
+      <h1><small>コスモホール</small>クリスマス ゲームランド</h1>
+      <div class="trio"><img src="img/neko_full.png" alt="ネコーヒー"><img src="img/tsuka.png" alt="つかさん"></div></div>
+    <div class="boards" id="boards"></div>
+    <div id="bpage"></div>
+    <div class="btnhint pulse"><span class="key y">★</span>ボタンで スタート！</div>
+  </section>
+
+  <section class="ov" id="oGame">
+    <h2>どの ゲームで あそぶ？</h2>
+    <div class="cards" id="gcards"></div>
+    <div id="gpage"></div>
+    <div class="row2"><div class="btnhint alt"><span class="key l">◀</span>えらぶ<span class="key r">▶</span></div><div class="btnhint pulse"><span class="key y">★</span>けってい</div><button class="card back" id="backG" data-back="1"><span class="arr">↩</span><b>もどる</b></button></div>
+  </section>
+
+  <section class="ov" id="oSel">
+    <h2>だれと あそぶ？</h2>
+    <div class="cards" id="ccards"></div>
+    <div class="row2"><div class="btnhint alt"><span class="key l">◀</span>えらぶ<span class="key r">▶</span></div><div class="btnhint pulse"><span class="key y">★</span>けってい</div><button class="card back" id="backC" data-back="1"><span class="arr">↩</span><b>もどる</b></button></div>
+  </section>
+
+  <section class="ov" id="oEnd">
+    <div class="el">
+      <img id="rImg" alt="">
+      <div id="rGame"></div>
+      <div id="rScore">0</div>
+      <div id="rPlace"></div>
+      <div id="rPrize" hidden>
+        <div class="pz">
+          <div class="sticker"><img id="rStick" alt="スペシャルシール"></div>
+          <div class="kan"><span class="bub">まどぐちに おいでね！</span><img src="img/director_sleigh.png" alt="かんちょう"></div>
+        </div>
+        <b>スペシャルシール ゲット！</b>
+      </div>
+      <div id="rSub"></div>
+      <div class="btnhint pulse" id="rBack"><span class="key y">★</span>もどる</div>
+      <p class="staff" id="rStaff" hidden>スタッフが クリック（または Esc）で もどります</p>
+    </div>
+    <div class="rank"><h3 id="rTitle">ランキング</h3><ol id="rankEnd"></ol></div>
+  </section>
+
+  <section class="ov" id="oKey">
+    <h2>ボタン せってい</h2>
+    <p id="keyMsg" style="font:clamp(22px,3vw,36px)/1.3 'Mochiy Pop One',sans-serif;margin:0"></p>
+    <p class="staff">あお → あか → ★（きいろ）の じゅんに 3つ おします。キーボードのボタンも、ゲームパッドのボタンも登録できます。やめるときは Esc キー。キーボードの ← → と Enter はいつでも使えます。</p>
+  </section>
+
+  <section class="ov" id="oBgm">
+    <h2>BGM せってい</h2>
+    <p class="staff" style="margin:0">曲ファイル（mp3 など）をえらぶと、このブラウザに おぼえます。つぎから ひらいても そのまま ながれます。</p>
+    <div id="bgmList"></div>
+    <button id="bgmClose">とじる</button>
+  </section>
+
+  <div id="tools"><button id="bgmBtn">BGMせってい</button><button id="keys">ボタンせってい</button><button id="snd">おと：オン</button><button id="fs">ぜんがめん</button><button id="clr">ランキングをけす</button></div>
+</div>
+
+<script>
+{
+const AUTO_SEC=60, END_IDLE=20, SP_SEC=6;
+// score that earns a special sticker at the counter, per game ("very good play" line); PRIZE_IDLE: the result screen stays longer then
+// A prize result screen stays until staff act (Esc key or a mouse click): no timeout, and the blue/red buttons don't leave it.
+// lines chosen by the organiser so the sticker stays rare (an auto-play bot playing near-perfectly averaged about 20,000 per game)
+// rhythm: one line per difficulty (かんたん/ふつう/むずかしい), about 65% of a perfect run
+// rhythm かんたん has no score line: the sticker is for catching every present ぴったり (see Rhythm.prizeOk)
+const PRIZE={catch:28000,chimney:40000,race:25000,rhythm:[Infinity,16500,32000],survivor:40000,puzzle:15000};
+const prizeLine=()=>{const p=PRIZE[G().id];return Array.isArray(p)?p[ch]:p};
+let prizeShown=false,endIdle=END_IDLE,prizeHold=false;
+// optional real sticker design (img/sticker.png); if the file isn't there the character sticker is drawn instead
+const STICKER=new Image();STICKER.src='img/sticker.png';
+let startT=0;
+// trait (catch game only): frz = seconds frozen, spd = move speed, star = extra star chance
+// special: in catch, magnet/slow/wide as named; in the other games every special is x2 plus an easier rule
+const CH=[
+  {name:'コスモなぽりたん',img:'img/napo.png',full:'img/napo_full.png',ride:'img/napo_sleigh.png',say:['やったー！','うれしい！','ゲット！','ありがと！'],
+   trait:'あったか',tdesc:'ゆきだまで こおる じかんが はんぶん',frz:.55,spd:1,star:0,
+   sp:'ナポリタン・ハリケーン',sdesc:'アイテムを ぜんぶ すいよせる',chim:'プレゼントが えんとつに すいこまれる',race:'たつまきで そらを とぶ！ そらの アイテムを ゲット',surv:'キラキラを ぜんぶ すいよせる',puz:'つぎの 3ぱつが にじいろに！ どの いろとも くっつく',magnet:1,noSnow:'present',col:'#e9783a'},
+  {name:'ネコーヒー',img:'img/neko.png',full:'img/neko_full.png',ride:'img/neko_sleigh.png',say:['にゃ！','いいにゃ〜','ふふん','ゲットにゃ'],
+   trait:'ねこの目',tdesc:'ほしが よく でる',frz:1.1,spd:1,star:.1,
+   sp:'コーヒーブレイク',sdesc:'ゆっくり たくさん ふってくる＋×2',chim:'ゆっくり＋ぜんぶ きんの えんとつ',race:'じゃまものが ぜんぶ プレゼントに かわる＋×2',surv:'てきが ゆっくりに なる＋×2',puz:'うえから だんが おりてこない＋×2',slow:1,x2:1,col:'#a0714f'},
+  {name:'つかさん',img:'img/tsuka.png',ride:'img/tsuka_sleigh.png',say:['おす！','せいっ！','とりゃ！','よしっ！'],
+   trait:'すばやい',tdesc:'うごくのが はやい',frz:1.1,spd:1.35,star:0,
+   sp:'からてチョップ',sdesc:'がめんの アイテムを いっきに ぜんぶ ゲット！',chim:'じどうで どんどん シュート',race:'まえの じゃまものを チョップで わる＋×2',surv:'がめんの てきを いっきに たおす＋×2',puz:'いちばん したの 2だんを いっきに わる',chop:1,wide:1,x2:1,noSnow:'star',col:'#d8352c'}
+];
+// how to score big during each character's special, per game (shown under the special-move name band)
+const TIPS=[
+  {catch:'うごきまわって ぜんぶ すいよせよう！',chimney:'おとせば ぜったい はいる！ どんどん おとそう！',race:'そらの ほしや ベルを ぜんぶ とろう！',survivor:'キラキラを あつめて レベルアップ！',puzzle:'にじいろで たくさん つながる ところを ねらおう！'},
+  {catch:'ゆっくりの いまの うちに ぜんぶ とろう！ 2ばい！',chimney:'きんの えんとつを ねらおう！ 2ばい！',race:'じゃまものに ぶつかって プレゼント ゲット！ 2ばい！',survivor:'てきが ゆっくりの うちに どんどん たおそう！ 2ばい！',puzzle:'だんが おりてこない いまの うちに けそう！ 2ばい！'},
+  {catch:'アイテムが ふえたら チャンス！ 2ばい！',chimney:'じどうで シュート！ ほかの えんとつも ねらおう！',race:'じゃまものを わって ベルを とろう！ 2ばい！',survivor:'がめんの てきを いっきに やっつけろ！ 2ばい！',puzzle:'したの だんが きえて すっきり！'}
+];
+const ITEMS={present:{pt:100},cane:{pt:100},bell:{pt:200},star:{pt:500},snow:{pt:0}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>n.toLocaleString('ja-JP');
+const cv=$('cv'),g=cv.getContext('2d'),stage=$('stage');
+const imgs=CH.map(c=>{const i=new Image();i.src=c.img;return i});
+// full-body art where a character has one (select cards, catch-game player, result); the face image stays for small icons and the sleigh seat
+const fulls=CH.map((c,i)=>{if(!c.full)return imgs[i];const im=new Image();im.src=c.full;return im});
+const fullSrc=c=>c.full||c.img;
+// each character already sitting in the sleigh (same sleigh as img/sleigh.png, facing right)
+const rides=CH.map(c=>{if(!c.ride)return null;const im=new Image();im.src=c.ride;return im});
+// sleigh art (all facing right); the hand-drawn shapes are kept as a fallback while these load
+const ART={};for(const k of ['sleigh','reindeer','santa_sleigh','director_sleigh','poop']){ART[k]=new Image();ART[k].src='img/'+k+'.png'}
+const ok=i=>i&&i.complete&&i.naturalWidth>0;
+
+let W=0,H=0,S=100,GY=0,bg=null,mode='wait',gi=0,gsel=0,ch=0,sel=0;
+let score=0,combo=0,maxCombo=0,hits=0,left=45,cnt=0,last=0,elapsed=0,autoT=0,endT=0,myId=null;
+let gauge=0,spT=0,fullT=0,cutT=0;
+const p={x:0,tx:0,y:0,frz:0,sq:0,say:'',sayT:0};
+let parts=[],texts=[];
+const flakes=Array.from({length:28},()=>({x:Math.random(),y:Math.random(),r:Math.random()*3+3,v:Math.random()*.04+.03,w:Math.random()*6}));
+// turn around off-screen; each flight (the first one too) is the pink-mohawk hall director instead of Santa 40% of the time
+const DIRECTOR_RATE=.4;
+const pickWho=()=>Math.random()<DIRECTOR_RATE?'director_sleigh':'santa_sleigh';
+const sleigh={x:-.2,dir:1,who:pickWho()};
+// santaOnly: in the catch game this sleigh drops the presents, so it stays Santa (the director pranks separately)
+function sleighEdge(santaOnly){
+  const out=sleigh.x>1.1?-1:sleigh.x<-.1?1:0;
+  if(out&&out!==sleigh.dir){sleigh.dir=out;sleigh.who=santaOnly?'santa_sleigh':pickWho()}
+}
+const keys={};
+
+/* ---------- storage ---------- */
+function load(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+// earlier version kept catch-game scores under one key
+{const old=load('xmas-rank',null);if(old&&!load('xmas-rank-catch',null)){save('xmas-rank-catch',old)}try{localStorage.removeItem('xmas-rank')}catch(e){}}
+const getRank=id=>load('xmas-rank-'+id,[]);
+const sortRank=L=>L.slice().sort((a,b)=>b.s-a.s||a.t-b.t);
+// rhythm rows show the difficulty (★ count) instead of a character face
+function rowHTML(r,i,me,id){
+  const icon=id==='rhythm'?`<span class="dif">${'★'.repeat((+r.c||0)+1)}</span>`:`<img src="${CH[r.c]?.img||''}" alt="">`;
+  return `<li class="${r.id===me?'me':''}"><span class="n ${i<3?'top':''}">${i+1}</span>${icon}<span class="nm">No.${esc(r.id)}</span><span class="s">${fmt(+r.s||0)}</span></li>`;
+}
+function renderRank(el,id,me,n){
+  const L=sortRank(getRank(id));
+  if(!L.length){el.innerHTML='<div class="empty">まだ だれも いないよ。<br>いちばんのりを めざそう！</div>';return}
+  let html=L.slice(0,n).map((r,i)=>rowHTML(r,i,me,id)).join('');
+  const mi=L.findIndex(r=>r.id===me);
+  if(me!=null&&mi>=n)html+=`<div class="gap">︙</div>`+rowHTML(L[mi],mi,me,id);
+  el.innerHTML=html;
+}
+
+/* ---------- sound ---------- */
+let ac=null,muted=load('xmas-mute',false);
+const sndLabel=()=>$('snd').textContent='おと：'+(muted?'オフ':'オン');sndLabel();
+function audio(){if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ac&&ac.state==='suspended')ac.resume().catch(()=>{})}
+function tone(f,d,t=0,type='triangle',v=.18){
+  if(muted||!ac)return;
+  const o=ac.createOscillator(),gn=ac.createGain(),s=ac.currentTime+t;
+  o.type=type;o.frequency.value=f;gn.gain.setValueAtTime(v,s);gn.gain.exponentialRampToValueAtTime(.001,s+d);
+  o.connect(gn).connect(ac.destination);o.start(s);o.stop(s+d+.02);
+}
+const N={C5:523,D5:587,E5:659,F5:698,G5:784,C6:1047,E6:1319,G6:1568};
+function jingle(){
+  const m=[['E5',1],['E5',1],['E5',2],['E5',1],['E5',1],['E5',2],['E5',1],['G5',1],['C5',1.5],['D5',.5],['E5',4]];
+  let t=0;for(const[n,l]of m){tone(N[n],l*.17+.05,t,'square',.07);t+=l*.17}
+}
+const sfx={
+  get:(c)=>{const k=1+Math.min(c,30)/30;tone(N.E6*k,.09);tone(N.G6*k,.14,.06)},
+  star:()=>{[N.C6,N.E6,N.G6,N.C6*2].forEach((f,i)=>tone(f,.18,i*.06,'sine',.16))},
+  snow:()=>{tone(300,.25,0,'sawtooth',.08);tone(200,.35,.12,'sawtooth',.08)},
+  miss:()=>tone(220,.15,0,'sine',.08),
+  drop:()=>tone(880,.06,0,'sine',.08),
+  move:()=>tone(N.G5,.08,0,'square',.06),
+  beep:(hi)=>tone(hi?N.C6:N.G5,.18,0,'square',.08),
+  end:()=>{[N.C5,N.E5,N.G5,N.C6,N.G5,N.C6].forEach((f,i)=>tone(f,.25,i*.12,'square',.07))}
+};
+
+/* ---------- background music files (mp3s next to index.html) ---------- */
+// Each slot plays, in order of preference: a file the staff picked in "BGMせってい"
+// (kept in this browser's IndexedDB), else the file of this name next to index.html.
+// (the rhythm game plays its own songs from rhythm/)
+const SLOTS=[['title','タイトル'],['catch','プレゼントキャッチ'],['chimney','えんとつシュート'],['race','ソリジャンプ'],['survivor','スノーサバイバー'],['boss','かんちょう（ボス）'],['puzzle','オーナメントポップ']];
+const MUSIC={title:'Over_the_Snowy_Rooftops.mp3',catch:'Snowdrift_Scramble.mp3',chimney:'Above_The_Sleeping_Village.mp3',race:'Snowdrift_Racer.mp3',survivor:'Snowmen_on_the_Run.mp3',boss:'boss_kanchou.mp3',puzzle:'Sleigh_Bell_Parade.mp3'};
+const VOL={title:.45};
+const musicCache={},userTrack={}; // userTrack[id]={name,url}
+let music=null,musicId=null;
+function getMusic(id){
+  if(!MUSIC[id]&&!userTrack[id])return null;
+  if(!musicCache[id]){const a=new Audio(userTrack[id]?userTrack[id].url:MUSIC[id]);a.loop=true;a.preload='auto';musicCache[id]=a}
+  return musicCache[id];
+}
+// returns false when there is no track to try, so the caller can play the short jingle instead
+function playMusic(id,quiet){
+  stopMusic(true);
+  const a=getMusic(id);if(!a||muted)return false;
+  a.currentTime=0;a.volume=VOL[id]||.55;music=a;musicId=id;
+  a.play().catch(()=>{if(music===a){music=null;musicId=null;if(!quiet)jingle()}});
+  return true;
+}
+// title music on the waiting / select / result screens; keeps playing across those screens
+function playTitle(){
+  if(muted||mode==='play'||mode==='count'||mode==='bgm')return;
+  if(musicId==='title'&&music&&!music.paused)return;
+  playMusic('title',true);
+}
+/* --- tracks picked by staff, stored in IndexedDB --- */
+let bgmDb=null;
+function openBgmDb(){
+  return new Promise(res=>{
+    try{const r=indexedDB.open('xmas-bgm',1);
+      r.onupgradeneeded=()=>r.result.createObjectStore('tracks');
+      r.onsuccess=()=>{bgmDb=r.result;res(bgmDb)};r.onerror=()=>res(null);
+    }catch(e){res(null)}
+  });
+}
+function setUserTrack(id,rec){
+  if(userTrack[id])URL.revokeObjectURL(userTrack[id].url);
+  if(musicId===id)stopMusic(true);
+  delete musicCache[id];
+  if(rec)userTrack[id]={name:rec.name,url:URL.createObjectURL(rec.blob)};else delete userTrack[id];
+}
+async function loadUserTracks(){
+  const db=await openBgmDb();if(!db)return;
+  for(const[id]of SLOTS){
+    const rec=await new Promise(res=>{try{const q=db.transaction('tracks').objectStore('tracks').get(id);q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)}catch(e){res(null)}});
+    if(rec&&rec.blob)setUserTrack(id,rec);
+  }
+}
+function saveUserTrack(id,rec){
+  return new Promise(res=>{
+    if(!bgmDb){res(false);return}
+    try{const t=bgmDb.transaction('tracks','readwrite'),s=t.objectStore('tracks');rec?s.put(rec,id):s.delete(id);t.oncomplete=()=>res(true);t.onerror=()=>res(false)}catch(e){res(false)}
+  });
+}
+// whether the default folder file exists (only checked for the settings screen)
+const folderOk={};
+function checkFolder(id){
+  if(id in folderOk)return Promise.resolve(folderOk[id]);
+  return new Promise(res=>{const a=new Audio();a.preload='metadata';
+    a.onloadedmetadata=()=>{folderOk[id]=true;res(true)};a.onerror=()=>{folderOk[id]=false;res(false)};a.src=MUSIC[id]});
+}
+function stopMusic(now){
+  const a=music;music=null;musicId=null;if(!a)return;
+  if(now){a.pause();return}
+  let v=a.volume;const t=setInterval(()=>{v-=.05;if(v<=0||music===a){clearInterval(t);if(music!==a)a.pause()}else a.volume=v},60);
+}
+
+/* ---------- layout & background ---------- */
+function resize(){
+  const r=stage.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);
+  W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0);
+  S=Math.max(90,Math.min(240,Math.min(W,H)*.24));
+  GY=H-H*.07;p.y=GY-S*.48;
+  if(!p.x)p.x=p.tx=W/2;
+  p.x=p.tx=Math.min(Math.max(p.x,S/2),W-S/2);
+  bg=drawBg(d);
+}
+const ro=new ResizeObserver(resize);ro.observe(stage);
+function drawBg(d){
+  const c=document.createElement('canvas');c.width=W*d;c.height=H*d;const b=c.getContext('2d');b.scale(d,d);
+  b.fillStyle='#132a5c';b.fillRect(0,0,W,H);
+  // moon: a pale yellow with a soft glow (still reads as yellow under the menus' dark veil, but doesn't shout)
+  const mr=Math.min(W,H)*.08,mx=W*.86,my=H*.17,glow=b.createRadialGradient(mx,my,mr*.8,mx,my,mr*2.2);
+  glow.addColorStop(0,'rgba(255,236,160,.35)');glow.addColorStop(1,'rgba(255,236,160,0)');b.fillStyle=glow;b.beginPath();b.arc(mx,my,mr*2.2,0,7);b.fill();
+  b.fillStyle='#ffeaa0';b.beginPath();b.arc(mx,my,mr,0,7);b.fill();
+  for(const tx of [W*.06,W*.94]){
+    const th=Math.min(H*.34,W*.24),tw=th*.6;b.fillStyle='#1f7a4a';
+    for(let k=0;k<2;k++){const yy=GY-k*th*.4,ww=tw*(1-k*.3);b.beginPath();b.moveTo(tx-ww/2,yy);b.lineTo(tx,yy-th*.6);b.lineTo(tx+ww/2,yy);b.fill()}
+    star(b,tx,GY-th,th*.09,'#f6c445');
+  }
+  b.fillStyle='#eef5ff';b.fillRect(0,GY,W,H-GY);
+  return c;
+}
+
+/* ---------- drawing helpers ---------- */
+function star(c,x,y,r,col){c.fillStyle=col;c.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,q=i%2?r*.45:r;c.lineTo(x+Math.cos(a)*q,y+Math.sin(a)*q)}c.closePath();c.fill()}
+function rrect(c,x,y,w,h,r){c.beginPath();c.roundRect?c.roundRect(x,y,w,h,r):c.rect(x,y,w,h)}
+const PCOL=[['#d8352c','#f6c445'],['#1f9a5a','#d8352c'],['#3b7be0','#fbfdff'],['#f08fc0','#fbfdff'],['#f6c445','#1f9a5a']];
+function drawItem(c,t,x,y,s,rot=0,col=0){
+  c.save();c.translate(x,y);c.rotate(rot);
+  if(t==='present'){
+    const [a,b]=PCOL[col%PCOL.length];
+    c.fillStyle=a;rrect(c,-s/2,-s/2+s*.1,s,s*.8,s*.12);c.fill();
+    c.fillStyle=b;c.fillRect(-s*.09,-s/2+s*.1,s*.18,s*.8);c.fillRect(-s/2,-s*.02,s,s*.16);
+    c.beginPath();c.ellipse(-s*.17,-s*.42,s*.17,s*.11,-.4,0,7);c.ellipse(s*.17,-s*.42,s*.17,s*.11,.4,0,7);c.fill();
+  }else if(t==='bell'){
+    c.fillStyle='#f6c445';c.beginPath();c.moveTo(-s*.42,s*.25);c.quadraticCurveTo(-s*.38,-s*.45,0,-s*.42);c.quadraticCurveTo(s*.38,-s*.45,s*.42,s*.25);c.closePath();c.fill();
+    c.fillStyle='#d9a21f';c.fillRect(-s*.46,s*.2,s*.92,s*.1);
+    c.fillStyle='#b8861a';c.beginPath();c.arc(0,s*.36,s*.1,0,7);c.fill();
+    c.fillStyle='#d8352c';c.beginPath();c.ellipse(0,-s*.46,s*.18,s*.09,0,0,7);c.fill();
+  }else if(t==='cane'){
+    c.lineCap='round';c.lineWidth=s*.22;
+    const path=()=>{c.beginPath();c.moveTo(s*.12,s*.48);c.lineTo(s*.12,-s*.15);c.arc(-s*.08,-s*.15,s*.2,0,Math.PI,true)};
+    c.strokeStyle='#fbfdff';path();c.stroke();
+    c.strokeStyle='#d8352c';c.setLineDash([s*.12,s*.12]);path();c.stroke();c.setLineDash([]);
+  }else if(t==='star'){
+    c.fillStyle='rgba(255,240,170,.35)';c.beginPath();c.arc(0,0,s*.7,0,7);c.fill();
+    star(c,0,0,s*.55,'#f6c445');
+  }else if(t==='prank'&&ok(ART.poop)){ // the director's prank: his pink poop (don't catch it!)
+    const im=ART.poop,w=s*1.05,h=w*im.naturalHeight/im.naturalWidth;c.drawImage(im,-w/2,-h/2,w,h);
+  }else if(t==='prank'){ // same, as an emoji until the picture has loaded
+    c.font=`${Math.round(s*1.05)}px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif`;
+    c.textAlign='center';c.textBaseline='middle';c.fillText('\u{1F4A9}',0,s*.05);
+  }else if(t==='snow'){
+    c.fillStyle='#cfe2f8';c.beginPath();c.arc(0,0,s*.45,0,7);c.fill();
+    c.fillStyle='#f5faff';c.beginPath();c.arc(-s*.05,-s*.05,s*.38,0,7);c.fill();
+    c.fillStyle='#3d5f8c';c.fillRect(-s*.2,-s*.12,s*.1,s*.06);c.fillRect(s*.08,-s*.12,s*.1,s*.06);
+    c.strokeStyle='#3d5f8c';c.lineWidth=s*.05;c.beginPath();c.arc(0,s*.18,s*.1,Math.PI*1.15,Math.PI*1.85);c.stroke();
+  }
+  c.restore();
+}
+function drawSleigh(c,x,y,s,dir,rider,noDeer){
+  c.save();c.translate(x,y);c.scale(dir,1);
+  const rx=s*1.15,bob=Math.sin(elapsed*8)*s*.05;
+  // background sleigh with no player on it: Santa's whole sleigh-and-reindeer picture
+  const bgArt=ok(ART[sleigh.who])?ART[sleigh.who]:ART.santa_sleigh;
+  if(!rider&&!noDeer&&ok(bgArt)){
+    const im=bgArt,w=s*2.4,h=w*im.naturalHeight/im.naturalWidth;
+    c.drawImage(im,-s*.6,-s*.1-h/2+bob*.5,w,h);c.restore();return;
+  }
+  const ride=rides[imgs.indexOf(rider)];
+  if((ok(ride)||ok(ART.sleigh))&&(noDeer||ok(ART.reindeer))){
+    // sleigh picture: runners rest at y=+0.35s; the player sits in the seat (lower half hidden by the sleigh's side)
+    const sl=ART.sleigh,sw=s*1.25,sh=sw*sl.naturalHeight/sl.naturalWidth,sx0=-s*.65,sy0=s*.35-sh;
+    if(!noDeer){
+      const rd=ART.reindeer,dh=s*.85,dw=dh*rd.naturalWidth/rd.naturalHeight;
+      c.strokeStyle='#e0a92e';c.lineWidth=Math.max(2,s*.035);
+      c.beginPath();c.moveTo(sx0+sw*.8,sy0+sh*.45);c.lineTo(rx-dw*.12,bob+dh*.08);c.stroke(); // reins
+      c.drawImage(rd,rx-dw/2,-s*.05-dh/2+bob,dw,dh);
+    }
+    if(ok(ride)){ // picture of this character in the sleigh: same width, runners on the same line
+      const rh=sw*ride.naturalHeight/ride.naturalWidth;c.drawImage(ride,sx0,s*.35-rh,sw,rh);c.restore();return;
+    }
+    c.drawImage(sl,sx0,sy0,sw,sh);
+    // fallback for a character without a sleigh picture: drawn in front, cut off at the seat rim
+    if(ok(rider)){const rs=s*.95,rim=sy0+sh*.5;c.save();c.beginPath();c.rect(-s*3,-s*3,s*6,rim+s*3);c.clip();
+      c.drawImage(rider,sx0+sw*.5-rs/2,rim+rs*.14-rs,rs,rs);c.restore()}
+    c.restore();return;
+  }
+  if(!noDeer){
+  c.fillStyle='#8a5530';
+  c.beginPath();c.ellipse(rx,bob,s*.3,s*.15,0,0,7);c.fill();
+  c.beginPath();c.arc(rx+s*.32,bob-s*.16,s*.12,0,7);c.fill();
+  c.fillStyle='#ff3b30';c.beginPath();c.arc(rx+s*.44,bob-s*.14,s*.06,0,7);c.fill();
+  c.strokeStyle='#f6c445';c.lineWidth=s*.04;c.beginPath();c.moveTo(s*.4,s*.05);c.lineTo(rx-s*.2,bob);c.stroke();
+  }
+  if(rider&&rider.complete&&rider.naturalWidth)c.drawImage(rider,-s*.55,-s*.95,s*.9,s*.9);
+  else{c.fillStyle='#b88a5a';c.beginPath();c.arc(-s*.1,-s*.22,s*.26,0,7);c.fill()}
+  c.fillStyle='#d8352c';c.beginPath();c.moveTo(-s*.5,-s*.1);c.lineTo(s*.45,-s*.1);c.quadraticCurveTo(s*.5,s*.2,s*.2,s*.22);c.lineTo(-s*.4,s*.22);c.quadraticCurveTo(-s*.6,s*.1,-s*.5,-s*.1);c.fill();
+  c.strokeStyle='#f6c445';c.lineWidth=s*.05;c.beginPath();c.moveTo(-s*.5,s*.34);c.lineTo(s*.4,s*.34);c.quadraticCurveTo(s*.6,s*.34,s*.58,s*.18);c.stroke();
+  c.restore();
+}
+function drawHouseShape(c,x,base,w,h,col,rh,cx,cw,chimCol,lit,rf=rh){ // rh = chimney height, rf = roof height
+  const bt=base-h;
+  c.fillStyle=chimCol;c.fillRect(cx-cw/2,bt-rh,cw,rh);
+  c.fillStyle=chimCol==='#f6c445'?'#ffe08a':'#c96a4e';c.fillRect(cx-cw/2-5,bt-rh-10,cw+10,14);
+  c.fillStyle=col;c.fillRect(x,bt,w,h);
+  c.fillStyle='#fbfdff';c.beginPath();c.moveTo(x-8,bt+2);c.lineTo(x+w/2,bt-rf*.85);c.lineTo(x+w+8,bt+2);c.fill();
+  c.fillStyle=lit?'#f6c445':'#ffe7a0';const ws=Math.min(w*.2,h*.28);
+  c.fillRect(x+w*.18,bt+h*.22,ws,ws);c.fillRect(x+w*.82-ws,bt+h*.22,ws,ws);
+  c.fillStyle='#6b3d22';c.fillRect(x+w/2-ws*.45,base-ws*1.3,ws*.9,ws*1.3);
+}
+function drawBubble(x,y){
+  if(!(p.sayT>0&&p.say))return;
+  g.font=`${Math.round(S*.17)}px "Mochiy Pop One",sans-serif`;
+  const tw=g.measureText(p.say).width+28,bx=Math.min(Math.max(x,8),W-tw-8);
+  g.fillStyle='#fff';rrect(g,bx,y-S*.16,tw,S*.28,S*.12);g.fill();
+  g.fillStyle='#3a2418';g.textAlign='left';g.textBaseline='middle';g.fillText(p.say,bx+14,y-S*.02);
+}
+function outlined(txt,x,y,size,fill,stroke='#d8352c'){
+  g.font=`${Math.round(size)}px "Mochiy Pop One",sans-serif`;g.lineWidth=Math.max(5,size*.12);g.lineJoin='round';
+  g.strokeStyle=stroke;g.strokeText(txt,x,y);g.fillStyle=fill;g.fillText(txt,x,y);
+}
+// on-screen picture of the external arcade button: blue on the left (dir -1), red on the right (dir 1); glows while pressed
+// point: where the arrow points. Default = left/right by dir; 'down' (drop) and 'up' (jump) for games where either button does the same thing.
+function arrowBtn(x,y,r,dir,on,point){
+  const base=dir<0?['#8fbaff','#2f7bff','#1a4fb8']:['#ff9d96','#ff3b30','#b3170f'];
+  g.fillStyle='rgba(0,0,0,.3)';g.beginPath();g.arc(x,y+r*.12,r,0,7);g.fill();
+  if(on){g.fillStyle='rgba(255,255,255,.35)';g.beginPath();g.arc(x,y,r*1.25,0,7);g.fill()}
+  const gr=g.createRadialGradient(x-r*.3,y-r*.35,r*.1,x,y,r);gr.addColorStop(0,base[0]);gr.addColorStop(.55,base[1]);gr.addColorStop(1,base[2]);
+  const cy=y+(on?r*.08:0);
+  g.fillStyle=gr;g.beginPath();g.arc(x,cy,r,0,7);g.fill();
+  g.strokeStyle='#fff';g.lineWidth=Math.max(3,r*.1);g.stroke();
+  // triangle whose centre of mass sits on the button centre (tip +0.48r, base -0.24r), moving with the pressed button
+  g.fillStyle='#fff';g.beginPath();
+  if(point==='down'||point==='up'){const v=point==='down'?1:-1;g.moveTo(x,cy+v*r*.48);g.lineTo(x-r*.42,cy-v*r*.24);g.lineTo(x+r*.42,cy-v*r*.24)}
+  else{g.moveTo(x+dir*r*.48,cy);g.lineTo(x-dir*r*.24,cy-r*.42);g.lineTo(x-dir*r*.24,cy+r*.42)}
+  g.fill();
+}
+/* ---------- the pink-mohawk hall director (pranks in every game) ---------- */
+// art faces right; dir -1 flips it to face left. Falls back to a pink ball while the picture loads.
+function drawDirector(c,x,y,w,dir){
+  const im=ART.director_sleigh;c.save();c.translate(x,y);c.scale(dir,1);
+  if(ok(im)){const h=w*im.naturalHeight/im.naturalWidth;c.drawImage(im,-w/2,-h/2,w,h)}
+  else{c.fillStyle='#ff5fb0';c.beginPath();c.arc(0,0,w*.3,0,7);c.fill()}
+  c.restore();
+}
+function directorAlert(){tone(N.E5,.12,0,'square',.07);tone(N.C6,.16,.1,'square',.07)} // just a short sound as he arrives (no caption)
+const pinkBurst=(x,y)=>{for(let i=0;i<14;i++)parts.push({x,y,vx:(Math.random()-.5)*340,vy:-Math.random()*300,l:.8,c:i%2?'#ff5fb0':'#fff',r:5})};
+function burst(x,y,n,big){
+  const cols=['#f6c445','#fff','#d8352c','#5ab2ff'];
+  for(let i=0;i<n;i++)parts.push({x,y,vx:(Math.random()-.5)*(big?420:320),vy:-Math.random()*(big?420:320),l:.8,c:cols[i%4],r:4+Math.random()*3});
+}
+
+/* ---------- combo effects: they grow with the combo (tier 1 = 5+, 2 = 15+, 3 = 25+) ---------- */
+const RAINBOW=['#ff4d6d','#ff9f43','#ffe14d','#5be37d','#4dc3ff','#a77bff'];
+const comboTier=()=>combo>=25?3:combo>=15?2:combo>=5?1:0;
+function confetti(x,y,n){for(let i=0;i<n;i++)parts.push({x,y,vx:(Math.random()-.5)*520,vy:-150-Math.random()*380,l:.9,c:RAINBOW[i%6],r:3+Math.random()*3})}
+// every 10 combo: confetti rains from the top and a fanfare plays, both bigger as the combo grows
+function comboFanfare(n){
+  const k=Math.min(4,n/10);
+  for(let i=0;i<30+k*20;i++)parts.push({x:Math.random()*W,y:-10-Math.random()*H*.2,vx:(Math.random()-.5)*120,vy:Math.random()*120,l:1.6,c:RAINBOW[i%6],r:4+Math.random()*4});
+  [N.C5,N.E5,N.G5,N.C6,N.E6,N.G6].slice(0,3+Math.ceil(k)).forEach((f,i)=>tone(f,.2,i*.07,'square',.07));
+}
+// screen-edge glow while a combo is running: gold at tier 1-2, a cycling rainbow at tier 3; plus sparkles at tier 2+
+function drawComboFx(){
+  const t=comboTier();if(!t||mode!=='play')return;
+  const lw=6+t*7,a=.28+.12*t+.1*Math.sin(elapsed*8);
+  g.save();g.globalAlpha=Math.min(.85,a);g.lineWidth=lw;
+  if(t>=3){const gr=g.createLinearGradient(0,0,W,H);RAINBOW.forEach((c,i)=>gr.addColorStop(((i/6)+elapsed*.4)%1,c));g.strokeStyle=gr}
+  else g.strokeStyle=t===2?'#ffd34d':'#ff9f43';
+  g.strokeRect(lw/2,lw/2,W-lw,H-lw);g.restore();
+  if(t>=2&&Math.random()<(t-1)*.5){const e=Math.random()*4|0,x=e<2?Math.random()*W:(e===2?8:W-8),y=e<2?(e?H-8:8):Math.random()*H;
+    parts.push({x,y,vx:(Math.random()-.5)*60,vy:-60-Math.random()*60,l:.7,c:RAINBOW[Math.random()*6|0],r:2+Math.random()*3})}
+}
+/* ---------- scoring shared by every game ---------- */
+const mult=()=>Math.min(3,1+Math.floor(combo/5)*.5);
+const spOn=()=>mode==='play'&&spT>0;
+function award(base,x,y,label,x2){
+  combo++;hits++;maxCombo=Math.max(maxCombo,combo);
+  const pts=Math.round(base*mult()*(spOn()&&x2?2:1));score+=pts;p.sq=1;
+  if(!G().noSp&&spT<=0&&gauge<G().gmax){gauge++;updSp()}
+  texts.push({x,y:y-10,txt:'+'+pts,l:1,big:pts>=300});
+  if(label)texts.push({x,y:y-S*.45,txt:label,l:.9,big:true});
+  if(combo>=5)confetti(x,y,Math.min(28,6+combo)); // the longer the combo, the more confetti per catch
+  if(combo%10===0){texts.push({x:W/2,y:H*.35,txt:combo+'コンボ！',l:1.3,big:true,huge:true});comboFanfare(combo)}
+  if(Math.random()<.25){const s=CH[ch].say;p.say=s[Math.floor(Math.random()*s.length)];p.sayT=.9}
+  updHud();return pts;
+}
+function miss(x,y,txt){
+  if(combo>0)sfx.miss();combo=0;
+  if(txt)texts.push({x,y,txt,l:.8});
+  updHud();
+}
+// lose points (never below 0); the "-n" is always shown in big red text
+function penalty(n,x,y){
+  if(mode!=='play')return;
+  score-=Math.min(score,n);updHud();
+  texts.push({x,y,txt:'-'+n,l:1,big:1,col:'#ff4a3d'});
+}
+
+/* =================== GAME 1: catch =================== */
+let items=[],spawnT=0,slashT=0,chopWait=0,boss=null,bossT=0,poopRuns=[];
+// each director flight is a "run": drop = poops he dropped, got = caught, lost = missed or chopped.
+// Catch every one of them and a surprise bonus pops up once he's gone.
+const POOP_BONUS=1000;
+function checkPoopRuns(){
+  for(const r of poopRuns){
+    if(r.done||!r.left||r.got+r.lost<r.drop)continue;
+    r.done=1;
+    if(r.drop>0&&r.got===r.drop){
+      score+=POOP_BONUS;updHud();sfx.star();setTimeout(()=>sfx.star(),180);
+      texts.push({x:W/2,y:H*.36,txt:'かんちょう コンプリート！',l:2,big:1,huge:1,col:'#ff5fb0'});
+      texts.push({x:W/2,y:H*.48,txt:'とくべつボーナス +'+POOP_BONUS,l:2,big:1});
+      pinkBurst(W/2,H*.4);burst(W/2,H*.4,24,true);
+    }
+  }
+  poopRuns=poopRuns.filter(r=>!r.done);
+}
+const bad=t=>t==='snow'||t==='prank'; // things you should NOT catch
+const Catch={
+  id:'catch',name:'プレゼントキャッチ',desc:'おちてくる プレゼントを あお・あかの ボタンで うごいて キャッチ！',unit:'とったかず',
+  hint:'あおで ひだり、あかで みぎに うごくよ',hint2:'ゆきだまに あたると -50てん！',sec:45,gmax:10,manual:1,autoFire:3,
+  thumb(c,w,h){c.fillStyle='#132a5c';c.fillRect(0,0,w,h);c.fillStyle='#eef5ff';c.fillRect(0,h*.85,w,h*.15);
+    drawItem(c,'present',w*.3,h*.3,h*.24,-.2,0);drawItem(c,'star',w*.62,h*.22,h*.22);drawItem(c,'bell',w*.75,h*.5,h*.2);
+    const im=imgs[1];if(im.complete)c.drawImage(im,w*.36,h*.47,h*.42,h*.42)},
+  init(){items=[];spawnT=.6;slashT=0;chopWait=0;boss=null;bossT=9+Math.random()*5;poopRuns=[];p.x=p.tx=W/2;p.y=GY-S*.48;sleigh.x=.5;sleigh.who='santa_sleigh'},
+  fire(){
+    const c=CH[ch];
+    if(c.chop)chopWait=.15; // chop right after the cut-in band (the game is paused while it shows)
+    if(c.noSnow&&!c.chop)for(const it of items)if(it.t==='snow')it.t=c.noSnow;
+  },
+  chop(){
+    {
+      // karate chop: slash across the screen and take everything on it at once
+      slashT=.7;tone(180,.25,0,'sawtooth',.12);tone(1400,.15,.05,'square',.08);
+      for(const it of items){
+        if(it.done)continue;it.done=1;
+        if(it.t==='prank'&&it.run&&!it.missed)it.run.lost++; // chopped, not caught: no bonus for that flight
+        if(bad(it.t)){award(100,it.x,it.y,'パキーン！',0);for(let i=0;i<12;i++)parts.push({x:it.x,y:it.y,vx:(Math.random()-.5)*400,vy:-Math.random()*300,l:.7,c:'#e6f1ff',r:5})}
+        else this.got(it);
+      }
+    }
+  },
+  update(dt,play){
+    const c=CH[ch],prog=1-left/this.sec;
+    if(slashT>0)slashT-=dt;
+    if(chopWait>0){chopWait-=dt;if(chopWait<=0&&play)this.chop()}
+    sleigh.x+=sleigh.dir*dt*(play?.2+prog*.16:.1);
+    sleighEdge(true);
+    if(play&&Math.random()<dt*.6&&sleigh.x>.1&&sleigh.x<.9)sleigh.dir*=-1;
+    const sp=W*.95*dt*c.spd;
+    if(isL())p.tx-=sp;if(isR())p.tx+=sp;
+    p.tx=Math.min(Math.max(p.tx,S*.45),W-S*.45);
+    if(p.frz>0){p.frz-=dt;p.tx=p.x}else p.x+=(p.tx-p.x)*Math.min(1,dt*20);
+    const on=spOn(),fall=on&&c.slow?.45:1,reach=S*(on&&c.wide?.8:.5);
+    // while slowed, items appear 2.5x as often so the screen fills up instead of thinning out
+    if(play){spawnT-=dt*(on&&c.slow?2.5:1);if(spawnT<=0){this.spawn(prog);spawnT=.8-prog*.42+Math.random()*.18}}
+    // now and then the director flies across the top and drops pink surprise boxes
+    // he doesn't show up during a special, but one already on screen keeps flying (he never runs away)
+    if(play&&!on&&!boss){bossT-=dt;if(bossT<=0){const d=Math.random()<.5?1:-1;
+      boss={x:d>0?-S*1.5:W+S*1.5,d,dropT:.4,run:{drop:0,got:0,lost:0}};poopRuns.push(boss.run);directorAlert()}}
+    if(boss){
+      boss.x+=boss.d*W*.28*dt;
+      if(!on&&play&&boss.x>S&&boss.x<W-S){boss.dropT-=dt;if(boss.dropT<=0){boss.dropT=.55+Math.random()*.25;
+        boss.run.drop++;
+        items.push({t:'prank',run:boss.run,x:boss.x,y:H*.3,s:S*.5,vy:H*(.3+prog*.2),sw:Math.random()*6,rot:0,col:0})}}
+      if(boss.x<-S*2||boss.x>W+S*2){boss.run.left=1;boss=null;bossT=13+Math.random()*6}
+    }
+    for(const it of items){
+      it.y+=it.vy*dt*fall;it.x+=Math.sin(elapsed*2+it.sw)*dt*20;it.rot=Math.sin(elapsed*3+it.sw)*.25;
+      if(on&&c.magnet&&!bad(it.t)&&it.y>H*.3)it.x+=(p.x-it.x)*Math.min(1,dt*4);
+      if(play&&!it.done&&Math.abs(it.x-p.x)<reach&&it.y>p.y-S*.55&&it.y<p.y+S*.15){it.done=1;this.got(it)}
+      if(!it.done&&!it.missed&&it.y>p.y+S*.3){it.missed=1;if(it.run)it.run.lost++;if(play&&!bad(it.t)&&combo>0)miss(it.x,p.y,'おしい！')}
+      if(it.y>H+60)it.done=1;
+    }
+    items=items.filter(i=>!i.done);
+    if(play)checkPoopRuns();
+  },
+  spawn(prog){
+    const r=Math.random(),st=CH[ch].star;let t='present';
+    if(elapsed>4&&r<.13+prog*.1)t='snow';
+    else if(r<.21+st)t='star';else if(r<.38+st)t='bell';else if(r<.55+st)t='cane';
+    if(t==='snow'&&spT>0&&CH[ch].noSnow)t=CH[ch].noSnow;
+    const s=S*.5,x=Math.min(Math.max(sleigh.x*W+(Math.random()-.5)*S,s),W-s);
+    const vy=H*(.22+prog*.3)*(t==='star'?1.25:1)*(.85+Math.random()*.3);
+    items.push({t,x,y:H*.24,s,vy,sw:Math.random()*6,rot:0,col:Math.floor(Math.random()*5)});
+  },
+  got(it){
+    if(it.t==='prank'){ // caught the director's poop: just a funny "くさっ！" — no points lost, no freeze
+      if(it.run)it.run.got++;
+      p.say='くさっ！';p.sayT=.9;pinkBurst(it.x,it.y);
+      tone(900,.08,0,'square',.08);tone(300,.2,.06,'sawtooth',.08);return;
+    }
+    if(it.t==='snow'){
+      p.frz=CH[ch].frz;sfx.snow();p.say='ひえひえ〜';p.sayT=p.frz;miss(it.x,it.y,'');penalty(50,it.x,it.y-S*.3);
+      for(let i=0;i<14;i++)parts.push({x:it.x,y:it.y,vx:(Math.random()-.5)*300,vy:-Math.random()*250,l:.7,c:'#e6f1ff',r:5});
+      return;
+    }
+    award(ITEMS[it.t].pt,it.x,it.y,'',CH[ch].x2);
+    it.t==='star'?sfx.star():sfx.get(combo);burst(it.x,it.y,it.t==='star'?22:10,it.t==='star');
+  },
+  draw(){
+    drawSleigh(g,sleigh.x*W,H*.2,Math.min(W,H)*.09,sleigh.dir);
+    if(boss)drawDirector(g,boss.x,H*.3+Math.sin(elapsed*5)*6,S*1.5,boss.d); // below the HUD bars, under Santa's lane
+    for(const it of items)drawItem(g,it.t,it.x,it.y,it.s,it.rot,it.col);
+    const im=fulls[ch],bob=Math.sin(elapsed*6)*S*.03,sq=p.sq*.12;
+    // keep the picture's own shape: a tall full-body figure gets a bit more height, same width budget
+    const ar=im.naturalWidth&&im.naturalHeight?im.naturalWidth/im.naturalHeight:1,ih=ar<.95?S*1.15:S,iw=Math.min(S,ih*ar);
+    g.fillStyle='rgba(11,26,61,.25)';g.beginPath();g.ellipse(p.x,p.y+S*.5,S*.42,S*.08,0,0,7);g.fill();
+    if(spT>0){
+      const pulse=1+Math.sin(elapsed*12)*.06,rw=CH[ch].wide?S*.8:S*.6;
+      g.fillStyle='rgba(246,196,69,.35)';g.beginPath();g.ellipse(p.x,p.y,rw*pulse,S*.62*pulse,0,0,7);g.fill();
+    }
+    g.save();g.translate(p.x,p.y+S*.5);g.scale(1+sq,1-sq);
+    if(p.frz>0)g.translate(Math.sin(elapsed*60)*3,0);
+    if(im.complete&&im.naturalWidth)g.drawImage(im,-iw/2,-ih+bob,iw,ih);
+    if(p.frz>0){g.fillStyle='rgba(150,200,255,.5)';g.beginPath();g.arc(0,-S/2+bob,S*.52,0,7);g.fill()}
+    g.restore();
+    drawBubble(p.x+S*.2,p.y-S*.78);
+    if(slashT>0){
+      const k=slashT/.7,grow=Math.min(1,(.7-slashT)*8);
+      g.save();g.globalAlpha=k;g.strokeStyle='#fff';g.lineCap='round';
+      for(const[o,w]of[[-.12,14],[0,26],[.12,10]]){
+        g.lineWidth=w;g.beginPath();g.moveTo(W*(.05+o),H*(.15));g.lineTo(W*(.05+o)+(W*.9)*grow,H*.15+(H*.7)*grow);g.stroke();
+      }
+      g.textAlign='center';g.textBaseline='middle';outlined('ズバッ！',W/2,H*.45,Math.min(W,H)*.16,'#fff');
+      g.restore();
+    }
+    const r=Math.min(W,H)*.06;arrowBtn(r*1.4,H-r*1.4,r,-1,isL());arrowBtn(W-r*1.4,H-r*1.4,r,1,isR());
+  }
+};
+
+/* =================== GAME 2: chimney =================== */
+let houses=[],drops=[],dropCD=0,birds=[],birdT=0,cBoss=null,cBossT=0;
+function drawCrow(c,x,y,s,ph,got){
+  const f=Math.sin(elapsed*14+ph);
+  c.save();c.translate(x,y);
+  c.fillStyle='rgba(255,255,255,.2)';c.beginPath();c.arc(0,0,s*.75,0,7);c.fill(); // halo so it shows on the dark sky
+  if(got)drawItem(c,'present',0,s*.45,s*.5,0,got-1);
+  c.fillStyle='#262a3a';
+  c.beginPath();c.ellipse(0,0,s*.42,s*.24,0,0,7);c.fill();
+  c.beginPath();c.arc(-s*.38,-s*.1,s*.18,0,7);c.fill();
+  c.beginPath();c.moveTo(-s*.1,-s*.05);c.lineTo(s*.25,-s*.05);c.lineTo(s*.05,-s*.05-s*.55*f);c.fill();
+  c.beginPath();c.moveTo(s*.35,0);c.lineTo(s*.65,-s*.12);c.lineTo(s*.65,s*.12);c.fill();
+  c.fillStyle='#f6c445';c.beginPath();c.moveTo(-s*.52,-s*.14);c.lineTo(-s*.72,-s*.06);c.lineTo(-s*.52,-s*.02);c.fill();
+  c.fillStyle='#fff';c.beginPath();c.arc(-s*.42,-s*.15,s*.05,0,7);c.fill();
+  c.restore();
+}
+const Chimney={
+  id:'chimney',name:'えんとつシュート',desc:'ボタンで プレゼントを おとして えんとつに いれよう！',unit:'とどけたかず',
+  hint:'ボタンを おすと プレゼントが おちるよ',hint2:'はずすと -50てん！ けむりと カラスにも ちゅうい',sec:45,gmax:6,autoFire:.6,
+  thumb(c,w,h){c.fillStyle='#132a5c';c.fillRect(0,0,w,h);c.fillStyle='#eef5ff';c.fillRect(0,h*.85,w,h*.15);
+    drawHouseShape(c,w*.45,h*.85,w*.36,h*.3,'#2f5fa8',h*.18,w*.55,w*.08,'#a2523a',1);
+    const sv=elapsed;elapsed=0;drawSleigh(c,w*.28,h*.22,h*.16,1,imgs[0]);elapsed=sv;
+    drawItem(c,'present',w*.43,h*.48,h*.13,0,0);
+    c.strokeStyle='rgba(255,255,255,.5)';c.setLineDash([5,6]);c.lineWidth=2;c.beginPath();c.moveTo(w*.43,h*.56);c.lineTo(w*.55,h*.66);c.stroke();c.setLineDash([]);
+    const sv2=elapsed;elapsed=0;drawCrow(c,w*.8,h*.3,h*.22,0,0);elapsed=sv2},
+  sx:()=>W*.26, sy:()=>Math.max(H*.32,190),
+  cw(){return S*.75*(spOn()?1.6:1)},
+  v:0,V0:()=>H*.35,GR:()=>H*2.2,
+  // would a present dropped right now land in this house's chimney?
+  ready(h){
+    if(h.done||this.lidded(h))return false;
+    const ct=GY-h.h-h.rh,d=ct-(this.sy()+S*.15),v0=this.V0(),gr=this.GR();
+    const t=(-v0+Math.sqrt(v0*v0+2*gr*Math.max(0,d)))/gr;
+    if(this.smoking(h,t))return false; // never cue a drop that would land in smoke
+    return Math.abs(h.x+h.cx-this.v*t-this.sx())<this.cw()*.42;
+  },
+  // smoky chimneys puff for 1.2 s out of every 2.6 s; a special clears the air
+  smoking(h,t){return h.smoky&&!spOn()&&((elapsed+t+h.sm)%2.6)<1.2},
+  // the director's pink lid blocks a chimney (a special blows the lids off)
+  lidded(h){return h.lid&&!spOn()},
+  init(){houses=[];drops=[];dropCD=0;birds=[];birdT=4;cBoss=null;cBossT=10+Math.random()*5;let x=W*.55;while(x<W*1.3){x=this.add(x)}},
+  add(x){
+    const w=S*(1.15+Math.random()*.5),h=H*(.14+Math.random()*.12),r=Math.random();
+    const cols=['#2f5fa8','#8a3b55','#3d7a5a','#7a5a3d'];
+    const gold=Math.random()<.2||(spOn()&&CH[ch].slow),prog=1-left/this.sec;
+    // chimney height varies per house (short stubs to tall stacks), so the drop timing changes every time
+    houses.push({x,w,h,rh:S*(.4+Math.random()*.65),cx:w*(r<.5?.22+Math.random()*.1:.68+Math.random()*.1),gold,smoky:!gold&&Math.random()<.25+prog*.25,sm:Math.random()*2.6,done:0,col:cols[Math.floor(Math.random()*4)]});
+    return x+w+S*(.35+Math.random()*.9);
+  },
+  fire(){if(CH[ch].slow)for(const h of houses)if(!h.done)h.gold=true},
+  // dir = which button (from the key handler); auto = dropped by the karate-chop special, not by the player
+  press(dir,auto){
+    auto=auto===true;
+    if(mode!=='play'||dropCD>0||(spOn()&&CH[ch].chop&&!auto))return;
+    dropCD=auto?.12:.3;sfx.drop();
+    drops.push({x:this.sx(),y:this.sy()+S*.15,vy:this.V0(),col:Math.floor(Math.random()*5),auto:!!auto,tgt:spOn()&&CH[ch].magnet?this.pickTarget():null});
+  },
+  // hurricane: each present picks ONE chimney when it is dropped (the one just below / ahead) and is sucked into it
+  pickTarget(){
+    const sx=this.sx();let best=null,bd=1e9;
+    for(const h of houses){const cx=h.x+h.cx;if(cx<sx-S*.4||cx>sx+W*.35)continue;const d=Math.abs(cx-(sx+S*.6));if(d<bd){bd=d;best=h}}
+    return best;
+  },
+  update(dt,play){
+    // specials differ per character:
+    //  chop   = houses rush by and the sleigh drops by itself whenever a chimney lines up
+    //  slow   = houses crawl and every chimney is gold
+    //  magnet = each present is pulled into the chimney picked when it was dropped
+    const c=CH[ch],on=spOn(),spd=on?(c.chop?1.6:c.slow?.5:1):1;
+    const prog=1-left/this.sec,v=play?W*(.1+prog*.07)*spd:0,rh=S*.42,cw=this.cw();this.v=v;
+    dropCD-=dt;
+    if(on&&c.chop&&dropCD<=0&&houses.some(h=>this.ready(h)))this.press(0,true);
+    for(const h of houses)h.x-=v*dt;
+    while(houses.length&&houses[0].x+houses[0].w<-20){const h=houses.shift();if(!h.done&&play)miss(-100,0,'')}
+    let lastX=houses.length?houses[houses.length-1].x+houses[houses.length-1].w:W;
+    if(lastX<W*1.3)this.add(lastX+S*(.35+Math.random()*.9));
+    // A crow flies in from the right, then rises straight up under the sleigh to snatch a present.
+    // Drop a present on it to shoo it away; if it reaches the sleigh it steals one (-100, short pause).
+    // One crow at a time; during a special it flies off.
+    const sx=this.sx(),sy=this.sy();
+    // Now and then the director flies right-to-left, skimming the rooftops below the player's sleigh,
+    // and drops pink lids on up to 2 chimneys ahead.
+    // not during a special; one already flying keeps his pace (he never runs away)
+    if(play&&!on&&!cBoss){cBossT-=dt;if(cBossT<=0){cBoss={x:W+S*1.5,y:Math.max(GY-H*.27-S*.6,sy+S*1.25),lids:0};directorAlert()}}
+    if(cBoss){
+      const px=cBoss.x;cBoss.x-=W*.32*dt;if(cBoss.dead){cBoss.y-=H*1.1*dt;cBoss.spin=(cBoss.spin||0)+dt*8}
+      if(!on&&play&&!cBoss.dead&&cBoss.lids<2)for(const h of houses){const cx=h.x+h.cx;
+        if(!h.done&&!h.lid&&cx>sx+S*.8&&px>cx&&cBoss.x<=cx){h.lid=1;h.lidY=Math.min(cBoss.y,GY-h.h-h.rh-S*.6);cBoss.lids++;tone(500,.08,0,'square',.06)}} // the lid always falls from above the chimney top, even on tall chimneys
+      if(cBoss.x<-S*2||cBoss.y<-S*2){cBoss=null;cBossT=12+Math.random()*6}
+    }
+    for(const h of houses)if(h.lid&&h.lidY<GY-h.h-h.rh-10)h.lidY=Math.min(GY-h.h-h.rh-10,h.lidY+H*1.6*dt); // lid falling onto the chimney
+    if(play&&!on&&!birds.length){birdT-=dt;if(birdT<=0){
+      birds.push({x:W+S*.6,y:Math.max(GY-H*.27-S*.5,sy+S*1.3),ph:Math.random()*6,st:'come'});
+      birdT=Math.max(3,6-prog*2.5)+Math.random()*2.5}}
+    for(const b of birds){
+      if(on&&b.st!=='flee')b.st='flee';
+      if(b.st==='come'){b.x-=S*2.4*dt;if(b.x<=sx){b.x=sx;b.st='rise'}}
+      else if(b.st==='rise'){b.y-=S*.7*dt;b.x=sx+Math.sin(elapsed*6)*S*.04;
+        if(b.y<=sy+S*.4){ // reached the sleigh: snatch!
+          b.st='flee';b.got=Math.floor(Math.random()*5)+1;
+          const lost=Math.min(score,100);score-=lost;miss(sx,sy-S*.5,'とられた！');if(lost>0)texts.push({x:sx+S*.6,y:sy-S*.2,txt:'-'+lost,l:1});
+          dropCD=1.1;p.say='まてー！';p.sayT=1.1;tone(700,.12,0,'sawtooth',.07);tone(520,.16,.1,'sawtooth',.07)}}
+      else{b.x+=S*3*dt;b.y-=S*2.5*dt}
+    }
+    birds=birds.filter(b=>b.x<W+S*2&&b.y>-S);
+    for(const d of drops){
+      const py=d.y;d.vy+=this.GR()*dt;d.y+=d.vy*dt;
+      if(d.tgt&&houses.includes(d.tgt)){
+        const cx=d.tgt.x+d.tgt.cx;d.x+=(cx-d.x)*Math.min(1,dt*7);
+        if(Math.random()<dt*30)parts.push({x:d.x,y:d.y,vx:(Math.random()-.5)*80,vy:-40,l:.4,c:'#e9783a',r:3+Math.random()*3});
+      }
+      // a present dropped on the director knocks him out of the sky (no more lids)
+      if(cBoss&&!cBoss.dead&&Math.abs(d.x-cBoss.x)<S*.55&&Math.abs(d.y-cBoss.y)<S*.4){
+        d.done=1;cBoss.dead=1;award(500,cBoss.x,cBoss.y,'かんちょうを たおした！',1);pinkBurst(cBoss.x,cBoss.y);burst(cBoss.x,cBoss.y,20,true);sfx.star();continue}
+      const b=birds.find(b=>b.st!=='flee'&&Math.abs(d.x-b.x)<S*.4&&Math.abs(d.y-b.y)<S*.35);
+      if(b){d.done=1;b.st='flee';award(200,b.x,b.y,'おいはらった！',1);tone(300,.08,0,'square',.08);tone(900,.12,.06,'square',.07);burst(b.x,b.y,12,false);continue}
+      const h=houses.find(h=>d.x>h.x-8&&d.x<h.x+h.w+8);
+      if(h){
+        const bt=GY-h.h,ct=bt-h.rh,cx=h.x+h.cx;
+        if(py<ct&&d.y>=ct&&Math.abs(d.x-cx)<=cw/2+S*.15){
+          d.done=1;const perfect=Math.abs(d.x-cx)<cw*.2;
+          if(this.lidded(h)){ // bounced off the director's lid
+            pinkBurst(cx,ct);this.drop(d,cx,ct-S*.25,'ふたが してある！');tone(260,.12,0,'square',.07);
+            continue;
+          }
+          if(this.smoking(h,0)){
+            // into the smoke: the present pops back out and the sleigh coughs for a moment
+            for(let i=0;i<12;i++)parts.push({x:cx,y:ct,vx:(Math.random()-.5)*180,vy:-120-Math.random()*220,l:.8,c:'#8a94a6',r:6+Math.random()*5});
+            this.drop(d,cx,ct-S*.25,'けむい！');dropCD=1.1;p.say='ゴホゴホ';p.sayT=1.1;sfx.snow();
+            continue;
+          }
+          if(!h.done){
+            h.done=1;h.n=1;
+            award((h.gold?600:300)+(h.smoky?100:0)+(perfect?200:0),cx,ct,perfect?'ぴったり！':h.smoky?'セーフ！':'ありがとう！',1);
+          }else{
+            // more presents into the same chimney also count (half points each)
+            h.n++;
+            award((h.gold?300:150)+(perfect?100:0),cx,ct,h.n+'こめ！',1);
+          }
+          h.gold?sfx.star():sfx.get(combo);burst(cx,ct,h.gold?24:14,h.gold);
+          continue;
+        }
+        const roof=bt-rh*.85*Math.max(0,1-Math.abs(d.x-(h.x+h.w/2))/(h.w/2+8));
+        if(!(d.tgt&&h!==d.tgt)&&d.y>=roof&&py<roof+40&&!(Math.abs(d.x-cx)<=cw/2&&d.y<bt)){this.drop(d,d.x,roof,'おしい！');this.poof(d.x,roof)}
+      }
+      // anything that reaches the ground is a miss — also when a house slid underneath after it fell below the roof line
+      if(!d.done&&d.y>=GY){this.drop(d,d.x,GY-10,'おしい！');this.poof(d.x,GY)}
+    }
+    drops=drops.filter(d=>!d.done&&d.y<H+S);
+  },
+  // a missed present costs points, so just holding the button down doesn't pay off (auto drops during a special are free)
+  drop(d,x,y,txt){
+    d.done=1;miss(x,y,txt);
+    if(!d.auto)penalty(this.PEN,x,y-S*.4); // shown above the "おしい！" label
+  },
+  PEN:50,
+  poof(x,y){for(let i=0;i<8;i++)parts.push({x,y,vx:(Math.random()-.5)*200,vy:-Math.random()*200,l:.5,c:'#e6f1ff',r:4})},
+  draw(){
+    const rh=S*.42,cw=this.cw(),sx=this.sx(),sy=this.sy()+Math.sin(elapsed*3)*6;
+    g.strokeStyle='rgba(255,255,255,.28)';g.setLineDash([10,12]);g.lineWidth=3;g.beginPath();g.moveTo(sx,sy+S*.3);g.lineTo(sx,GY);g.stroke();g.setLineDash([]);
+    let now=false;
+    for(const h of houses){
+      const cx=h.x+h.cx,rd=mode==='play'&&this.ready(h);now=now||rd;
+      if(rd){g.fillStyle='rgba(90,255,150,.45)';g.beginPath();g.arc(cx,GY-h.h-h.rh,cw*.95,0,7);g.fill()}
+      else if(spT>0){g.fillStyle='rgba(246,196,69,.25)';g.beginPath();g.arc(cx,GY-h.h-h.rh,cw*.8,0,7);g.fill()}
+      drawHouseShape(g,h.x,GY,h.w,h.h,h.col,h.rh,cx,cw,h.gold?'#f6c445':h.smoky?'#6d6f7a':'#a2523a',h.done,rh);
+      if(h.smoky&&!spOn()){
+        const ph=(elapsed+h.sm)%2.6,top=GY-h.h-h.rh-10;
+        if(ph<1.2){const k=Math.min(1,ph*5)*Math.min(1,(1.2-ph)*5);g.fillStyle=`rgba(160,168,186,${.9*k})`;
+          for(let i=0;i<4;i++){g.beginPath();g.arc(cx+Math.sin(elapsed*3+i)*S*.08,top-S*(.12+i*.22),cw*(.35+i*.12),0,7);g.fill()}}
+        else if(ph>2.1){g.fillStyle='rgba(160,168,186,.6)';g.beginPath();g.arc(cx,top-S*.12,cw*.2,0,7);g.fill()} // a wisp: smoke is coming
+      }
+      if(this.lidded(h)){ // pink lid with a white stripe, never drawn below the chimney top
+        const ly=Math.min(h.lidY,GY-h.h-h.rh-10),lw=cw+18;
+        g.fillStyle='#ff5fb0';rrect(g,cx-lw/2,ly-S*.1,lw,S*.16,6);g.fill();
+        g.fillStyle='#fff';g.fillRect(cx-lw/2+6,ly-S*.04,lw-12,S*.035);
+        g.fillStyle='#ff5fb0';g.beginPath();g.arc(cx,ly-S*.12,S*.06,0,7);g.fill();
+      }
+      if(h.done){star(g,cx,GY-h.h-h.rh-S*.25,S*.12,'#f6c445');
+        if(h.n>1){g.textAlign='left';g.textBaseline='middle';outlined('×'+h.n,cx+S*.16,GY-h.h-h.rh-S*.25,S*.2,'#fff')}}
+    }
+    for(const d of drops){
+      if(d.tgt&&houses.includes(d.tgt)){const t=d.tgt;g.strokeStyle='#e9783a';g.lineWidth=6;g.beginPath();g.arc(t.x+t.cx,GY-t.h-t.rh,cw*(.7+.08*Math.sin(elapsed*12)),0,7);g.stroke()}
+      drawItem(g,'present',d.x,d.y,S*.34,0,d.col);
+    }
+    if(cBoss){if(cBoss.dead){g.save();g.translate(cBoss.x,cBoss.y);g.rotate(cBoss.spin);drawDirector(g,0,0,S*1.1,-1);g.restore()}
+      else drawDirector(g,cBoss.x,cBoss.y+Math.sin(elapsed*5)*5,S*1.1,-1)}
+    for(const b of birds){
+      drawCrow(g,b.x,b.y,S*.55,b.ph,b.got);
+      if(mode!=='play')continue;
+      g.textAlign='center';g.textBaseline='middle';
+      if(b.st==='come')outlined('！',b.x,b.y-S*.5,S*.3,'#fff');
+      else if(b.st==='rise')outlined('カラスに ぶつけて！',b.x,b.y+S*.6,S*.24,'#ffb347','#3a2418');
+    }
+    drawSleigh(g,sx,sy,S*.9,1,imgs[ch]);
+    if(now&&dropCD<=0&&!birds.some(b=>b.st==='rise')){g.textAlign='center';g.textBaseline='middle';outlined('いまだ！',sx,sy+S*.75,S*.32,'#5aff96','#0b1a3d')}
+    drawBubble(sx+S*.4,sy-S*.75);
+    // either button drops a present: the two pictures sit under the sleigh's drop line, arrows pointing down,
+    // and while nothing is pressed they light up one after the other ("either one", like えらぶ) — never together, which would read as "press both"
+    const r=Math.min(W,H)*.05,turn=Math.floor(elapsed/.7)%2,idle=!isL()&&!isR();
+    arrowBtn(sx-r*1.15,H-r*1.3,r,-1,isL()||(idle&&turn===0),'down');arrowBtn(sx+r*1.15,H-r*1.3,r,1,isR()||(idle&&turn===1),'down');
+  }
+};
+
+/* =================== GAME 3: sleigh jump =================== */
+// The sleigh slides by itself. Press ◀ or ▶ to jump over obstacles and grab presents in the air.
+// Bumping into an obstacle never ends the game: the sleigh drops some presents (-100 points, never below 0), tumbles and stops for a second, and the combo resets.
+function drawObstacle(c,t,x,base,s){
+  c.save();c.translate(x,base);
+  if(t==='snowman'){
+    c.fillStyle='#f5faff';c.beginPath();c.arc(0,-s*.2,s*.21,0,7);c.fill();c.beginPath();c.arc(0,-s*.5,s*.15,0,7);c.fill();
+    c.fillStyle='#3a2418';c.fillRect(-s*.15,-s*.66,s*.3,s*.04);c.fillRect(-s*.1,-s*.82,s*.2,s*.17);
+    c.beginPath();c.arc(-s*.05,-s*.53,s*.022,0,7);c.arc(s*.05,-s*.53,s*.022,0,7);c.fill();
+    c.fillStyle='#e9783a';c.beginPath();c.moveTo(0,-s*.49);c.lineTo(s*.14,-s*.46);c.lineTo(0,-s*.44);c.fill();
+    c.fillStyle='#d8352c';c.fillRect(-s*.14,-s*.38,s*.28,s*.05);
+  }else if(t==='ice'){
+    c.fillStyle='#8fc4ef';rrect(c,-s*.27,-s*.42,s*.54,s*.42,s*.06);c.fill();
+    c.fillStyle='rgba(255,255,255,.7)';c.fillRect(-s*.19,-s*.34,s*.08,s*.22);c.fillRect(-s*.05,-s*.34,s*.05,s*.12);
+  }else{ // tree
+    c.fillStyle='#6b3d22';c.fillRect(-s*.05,-s*.12,s*.1,s*.12);
+    c.fillStyle='#1f9a5a';for(let i=0;i<3;i++){const w=s*(.3-i*.07),y=-s*(.12+i*.17);c.beginPath();c.moveTo(-w,y);c.lineTo(0,y-s*.26);c.lineTo(w,y);c.fill()}
+    c.fillStyle='#fbfdff';c.beginPath();c.arc(0,-s*.66,s*.05,0,7);c.fill();
+  }
+  c.restore();
+}
+const OBS={snowman:{w:.44,h:.66},ice:{w:.54,h:.42},tree:{w:.6,h:.62}};
+const Race={
+  id:'race',name:'ソリジャンプ',desc:'ボタンを おして ジャンプ！ じゃまものを とびこえよう',unit:'ゲット',
+  hint:'あおか あかを おすと ジャンプ！',hint2:'ぶつかると プレゼントを おとして とまっちゃうよ！',sec:40,gmax:8,autoFire:.6,
+  thumb(c,w,h){c.fillStyle='#132a5c';c.fillRect(0,0,w,h);c.fillStyle='#eef5ff';c.fillRect(0,h*.8,w,h*.2);
+    c.strokeStyle='rgba(255,255,255,.6)';c.lineWidth=3;c.setLineDash([6,8]);c.beginPath();c.moveTo(w*.12,h*.78);c.quadraticCurveTo(w*.42,h*.05,w*.78,h*.78);c.stroke();c.setLineDash([]);
+    drawObstacle(c,'snowman',w*.5,h*.8,h*.5);drawItem(c,'star',w*.47,h*.2,h*.16);
+    const sv=elapsed;elapsed=0;drawSleigh(c,w*.24,h*.42,h*.22,1,imgs[0],true);elapsed=sv},
+  obs:[],its:[],h:0,vy:0,air:false,buf:0,dist:0,gapO:0,gapI:0,hurt:0,stun:0,cleared:0,got:0,
+  px:()=>W*.24,
+  JH:()=>S*1.8, JT:1.15,
+  speed(){const c=CH[ch],prog=1-left/this.sec;return S*(2.2+prog*1.3)},
+  init(){this.obs=[];this.its=[];this.h=0;this.vy=0;this.air=false;this.buf=0;this.dist=0;this.gapO=W*.55;this.gapI=W*.3;this.hurt=0;this.stun=0;this.cleared=0;this.got=0;this.bossT=8+Math.random()*4},
+  press(){
+    if(mode!=='play'||this.stun>0)return;
+    if(this.air){this.buf=.15;return} // pressed just before landing: jump as soon as we touch down
+    this.jump();
+  },
+  jump(){this.air=true;this.buf=0;this.vy=4*this.JH()/this.JT;tone(N.C5,.08,0,'square',.06);tone(N.G5,.1,.05,'square',.06)},
+  // coffee break: every obstacle turns into a big present
+  fire(){if(CH[ch].slow)for(const o of this.obs)if(!o.done)o.gift=1},
+  addObs(){
+    const t=['snowman','ice','tree'][Math.floor(Math.random()*3)],o={x:W+S,t,w:S*OBS[t].w,h:S*OBS[t].h,done:0,gift:spOn()&&CH[ch].slow?1:0};
+    this.obs.push(o);
+    // sometimes a reward floats right above the obstacle, at the top of a well-timed jump
+    if(Math.random()<.35)this.its.push({x:o.x,h:S*(1.55+Math.random()*.25),t:Math.random()<.4?'star':'bell',done:0});
+  },
+  addItem(){
+    const r=Math.random();
+    // while flying in the hurricane, items line up in the sky
+    if(spOn()&&CH[ch].magnet){this.its.push({x:W+S,h:S*(1.1+Math.random()*.6),t:r<.3?'star':r<.6?'bell':'present',done:0});return}
+    this.its.push(r<.55?{x:W+S,h:S*.35,t:'present',done:0}:{x:W+S,h:S*(.9+Math.random()*.5),t:r<.85?'present':'bell',done:0});
+  },
+  update(dt,play){
+    if(!play)return;
+    const c=CH[ch],on=spOn(),v=this.speed(),px=this.px(),g8=8*this.JH()/(this.JT*this.JT);
+    // tumbled: everything stands still for a moment (the clock keeps running)
+    let dx=v*dt;if(this.stun>0){this.stun-=dt;dx=0}
+    this.dist+=dx;if(this.hurt>0)this.hurt-=dt;
+    // jump physics
+    if(on&&c.magnet){ // hurricane: the sleigh flies high and floats over everything
+      this.air=true;this.vy=0;this.buf=0;
+      const target=S*(1.25+Math.sin(elapsed*4)*.25);this.h+=(target-this.h)*Math.min(1,dt*5);
+      if(Math.random()<dt*20)parts.push({x:px+(Math.random()-.5)*S,y:GY-this.h+S*.1,vx:-200,vy:-60,l:.5,c:'#e9783a',r:3+Math.random()*3});
+    }else if(this.air){this.h+=this.vy*dt;this.vy-=g8*dt;if(this.buf>0)this.buf-=dt;
+      if(this.h<=0){this.h=0;this.vy=0;this.air=false;if(this.buf>0)this.jump()}}
+    // spawn: obstacles far enough apart that one jump always fits between them
+    // now and then the director's sleigh comes flying low instead of a normal obstacle: jump over it for a bonus
+    this.bossT-=dt;
+    this.gapO-=dx;if(this.gapO<=0){
+      if(this.bossT<=0&&!on){this.bossT=12+Math.random()*6;
+        // he runs toward the player (ex = extra speed), so start him far enough behind the last obstacle
+        // that the gap is still a full jump long when that obstacle reaches the player
+        const ex=S*1.3,last=this.obs.filter(o=>!o.done).pop();
+        const x=Math.max(W+S*1.2,last?last.x+v*(this.JT+.6)+ex*Math.max(0,last.x-px)/v:0);
+        this.obs.push({x,t:'director',ex,w:S*1.3,h:S*.7,vh:S*1.05,done:0,gift:0});directorAlert();
+        this.gapO=v*(this.JT+1+Math.random()*1.2)+(x-W)}
+      else{this.addObs();this.gapO=v*(this.JT+.5+Math.random()*1.3)}}
+    this.gapI-=dx*(on&&c.magnet?2.5:1);if(this.gapI<=0){this.addItem();this.gapI=v*(.6+Math.random()*.9)}
+    const bx0=px-S*.28,bx1=px+S*.28;
+    for(const o of this.obs){
+      o.x-=dx;if(o.ex&&this.stun<=0&&!o.gift){o.x-=o.ex*dt; // the director runs at you, kicking up snow
+        if(Math.random()<dt*25)parts.push({x:o.x+S*.5,y:GY-S*.05,vx:120+Math.random()*120,vy:-60-Math.random()*90,l:.45,c:'#e6f1ff',r:4+Math.random()*4})}
+      if(o.done)continue;
+      // karate chop: obstacles in front get smashed
+      if(on&&c.chop&&o.x-px<S*1.3&&o.t==='director'){o.done=1;o.gone=1;this.cleared++;award(300,o.x,GY-o.h,'おいはらった！',c.x2);pinkBurst(o.x,GY-o.h/2);continue}
+      if(on&&c.chop&&o.x-px<S*1.3){o.done=1;this.cleared++;award(100,o.x,GY-o.h,'バキッ！',c.x2);tone(180,.2,0,'sawtooth',.1);burst(o.x,GY-o.h/2,14,true);o.gone=1;
+        this.its.push({x:o.x,h:S*.45,t:'bell',done:0}); // a bell pops out of the broken obstacle
+        continue}
+      const ox0=o.x-o.w*.35,ox1=o.x+o.w*.35;
+      if(ox1>bx0&&ox0<bx1&&this.h<o.h*.8){
+        o.done=1;
+        if(o.gift){o.gone=1;this.got++;award(200,o.x,GY-o.h,'ゲット！',c.x2);sfx.star();burst(o.x,GY-o.h/2,16,true);continue}
+        if(this.hurt<=0){
+          // bump: some presents spill out of the sleigh
+          this.hurt=1.5;this.stun=1;this.h=0;this.vy=0;this.air=false;this.buf=0;o.gone=1;
+          // bumping the director costs more than an ordinary obstacle
+          const isDir=o.t==='director',pen=isDir?200:100,lost=Math.min(score,pen);score-=lost;
+          sfx.snow();miss(px,GY-S*1.35,isDir?'かんちょうに ぶつかった！':'ドテッ！');
+          if(lost>0)texts.push({x:px+S*.5,y:GY-S*.9,txt:'-'+lost,l:1,big:isDir?1:0,col:isDir?'#ff4a3d':undefined});
+          const cy0=GY-this.h-S*.4,cols=['#d8352c','#1f9a5a','#f6c445','#5ab2ff'];
+          for(let i=0;i<6;i++)parts.push({x:px,y:cy0,vx:-80-Math.random()*260,vy:-180-Math.random()*240,l:.9,c:cols[i%4],r:7});
+          for(let i=0;i<10;i++)parts.push({x:o.x,y:GY-o.h/2,vx:Math.random()*320,vy:-Math.random()*320,l:.7,c:'#e6f1ff',r:5});
+        }
+      }else if(ox1<bx0){o.done=1;this.cleared++;
+        if(o.t==='director'){award(300,o.x,GY-o.vh-S*.2,'かんちょうを とびこえた！',c.x2);sfx.star()}
+        else{award(100,o.x,GY-o.h-S*.2,this.cleared%5===0?'ナイスジャンプ！':'',c.x2);sfx.get(combo)}}
+    }
+    const cy=GY-this.h-S*.45;
+    for(const it of this.its){
+      it.x-=dx;if(it.done)continue;
+      const iy=GY-it.h;
+      if(on&&c.magnet&&it.x>px-S&&it.x<px+W*.55){const k=Math.min(1,dt*5);it.x+=(px-it.x)*k;it.h+=((GY-cy)-it.h)*k}
+      if(Math.hypot(it.x-px,iy-cy)<S*.6){
+        it.done=1;this.got++;
+        const pts={present:50,bell:100,star:300}[it.t];
+        award(pts,it.x,iy,it.t==='star'?'キラーン！':'',c.x2);it.t==='star'?sfx.star():sfx.get(combo);burst(it.x,iy,it.t==='star'?16:8,it.t==='star');
+      }
+    }
+    this.obs=this.obs.filter(o=>o.x>-S&&!o.gone);this.its=this.its.filter(i=>i.x>-S&&!i.done);
+  },
+  resultText(){return `とびこえた ${this.cleared}こ・ゲットした アイテム ${this.got}こ`},
+  next(){const px=this.px();return this.obs.find(o=>!o.done&&o.x>px)},
+  draw(){
+    const px=this.px(),on=spOn(),v=this.speed();
+    // ground marks scroll by, to show the speed
+    g.fillStyle='rgba(160,190,230,.6)';const step=S*1.1,off=this.dist%step;
+    for(let x=-off;x<W+step;x+=step){g.beginPath();g.ellipse(x,GY+H*.03,S*.16,S*.035,0,0,7);g.fill()}
+    // jump cue on the next obstacle
+    const n=this.next(),tt=n?(n.x-px)/(v+(n.ex||0)):9,cue=n&&!n.gift&&!this.air&&this.stun<=0&&tt>.34&&tt<.82&&mode==='play';
+    for(const o of this.obs){if(o.gone)continue;
+      if(o===n&&cue){g.fillStyle='rgba(246,196,69,.45)';g.beginPath();g.ellipse(o.x,GY-o.h/2,o.w*.8,o.h*.75,0,0,7);g.fill()}
+      if(o.gift)drawItem(g,'present',o.x,GY-S*.32,S*.62,0,o.col??(o.col=Math.floor(Math.random()*5)));
+      else if(o.t==='director')drawDirector(g,o.x,GY-o.vh/2+S*.04-Math.abs(Math.sin(elapsed*14))*S*.06,S*1.5,-1); // running along the ground toward the player
+      else drawObstacle(g,o.t,o.x,GY,S)}
+    for(const it of this.its)drawItem(g,it.t,it.x,GY-it.h,S*.42,0,it.col??(it.col=Math.floor(Math.random()*5))); // each present gets its own wrapping colour
+    if(n&&!n.gift&&mode==='play'){g.textAlign='center';g.textBaseline='middle';
+      const top=GY-(n.vh||n.h);
+      if(cue)outlined('いまだ！',n.x,top-S*.45,S*.3,'#f6c445');
+      else if(tt<1.6&&!this.air&&this.stun<=0)outlined('！',n.x,top-S*.4,S*.26,'#fff')}
+    // shadow, then the sleigh
+    g.fillStyle='rgba(20,40,80,.25)';const sw=S*.5*Math.max(.4,1-this.h/(S*2.2));g.beginPath();g.ellipse(px,GY,sw,S*.06,0,0,7);g.fill();
+    if(on){g.fillStyle='rgba(246,196,69,.3)';g.beginPath();g.arc(px,GY-this.h-S*.4,S*.75,0,7);g.fill()}
+    if(this.stun>0){
+      // tipped over, with dizzy stars
+      g.save();g.translate(px,GY-S*.31);g.rotate(-.35+Math.sin(elapsed*18)*.08);drawSleigh(g,0,0,S*.9,1,imgs[ch],true);g.restore();
+      for(let i=0;i<3;i++){const a=elapsed*6+i*2.1;star(g,px+Math.cos(a)*S*.4,GY-S*1.25+Math.sin(a)*S*.12,S*.08,'#f6c445')}
+    }else if(!(this.hurt>0&&Math.sin(elapsed*30)>0))drawSleigh(g,px,GY-this.h-S*.31,S*.9,1,imgs[ch],true);
+    drawBubble(px+S*.45,GY-this.h-S*1.2);
+  }
+};
+
+/* =================== GAME 4: rhythm (Christmas version of my-rhythm-game) ===================
+   Presents fall down 3 lanes onto trampolines; press the lane's button as one lands:
+   left = blue (a) / middle = yellow ★ (b) / right = red (c). Each lane has a character who jumps to catch it.
+   Notes follow the song's beat: hit time = offset + beat * 60/bpm. The song's own clock (audio.currentTime) drives
+   everything, so the notes stay in time with the music; without sound the game clock is used instead. */
+const RHY_LANE_COL=[['#8fbaff','#2f7bff','#1a4fb8'],['#fff3a6','#ffd21f','#d99a00'],['#ff9d96','#ff3b30','#b3170f']];
+const Rhythm={
+  id:'rhythm',name:'ジングルリズム',desc:'プレゼントが おちてきたら おなじ いろの ボタン！',unit:'キャッチ',
+  hint:'おなじ いろの ボタンを タイミングよく おそう',sec:45,noSp:1,ownMusic:1,selTitle:'どの むずかしさで あそぶ？',
+  // Christmas songs. bpm and offset (time of beat 1, seconds) were measured from the files themselves
+  // (tempo by onset autocorrelation, beat phase from the kick-drum band); if a song is replaced, measure again.
+  // Presents follow 1-bar (4-beat) patterns of [beat in bar, lane]; each pattern plays for 2 bars in a row so the
+  // phrase repeats, then a new one is picked. `pool` is used for the first third, `pool2` (busier) after that.
+  levels:[
+    // tuned for young children: かんたん = one present per bar, ふつう = one then two per bar, むずかしい = two then 3-4 per bar
+    {name:'かんたん',desc:'ゆっくり ひとつずつ ふってくる',file:'rhythm/easy.mp3',bpm:109.96,offset:.058,fall:3.2,win:[.10,.18,.27],
+      pool:[[[0,0]],[[0,1]],[[0,2]]],
+      pool2:[[[0,0]],[[0,1]],[[0,2]]]},
+    {name:'ふつう',desc:'リズムに のって ポンポン',file:'rhythm/normal.mp3',bpm:139.68,offset:.012,fall:2.8,win:[.09,.16,.24],
+      pool:[[[0,0]],[[0,1]],[[0,2]]],
+      pool2:[[[0,0],[2,2]],[[0,1],[2,1]],[[0,2],[2,0]],[[0,0],[2,1]]]},
+    {name:'むずかしい',desc:'どんどん ふってくるよ！',file:'rhythm/hard.mp3',bpm:147.66,offset:.203,fall:2.5,win:[.08,.14,.21],
+      pool:[[[0,0],[2,2]],[[0,1],[2,1]],[[0,2],[2,0]],[[0,0],[2,1]]],
+      pool2:[[[0,0],[1,1],[2,2]],[[0,2],[1,1],[2,0]],[[0,1],[2,0],[3,2]],[[0,0],[2,2],[3,2]],[[0,1],[1,1],[2,0],[3,2]]]}
+  ],
+  thumb(c,w,h){c.fillStyle='#132a5c';c.fillRect(0,0,w,h);
+    for(let i=0;i<3;i++){const x=w*(.26+i*.24);c.fillStyle='rgba(255,255,255,.08)';c.fillRect(x-w*.1,0,w*.2,h);
+      c.fillStyle=RHY_LANE_COL[i][1];c.beginPath();c.ellipse(x,h*.86,w*.09,h*.05,0,0,7);c.fill();
+      drawItem(c,'present',x,h*(.25+i*.18),h*.16,0,i)}
+    const im=fulls[1];if(ok(im)){const ih=h*.42,iw=ih*im.naturalWidth/im.naturalHeight;c.drawImage(im,w*.5-iw/2,h*.84-ih,iw,ih)}},
+  lv(){return this.levels[ch]},
+  // judgement windows in seconds: ぴったり / いいね / おしい
+  win(){return this.lv().win},
+  beat(){return 60/this.lv().bpm},
+  targetR(){return S*.36},
+  laneX(i){return W/2+(i-1)*Math.min(W*.22,S*1.5)},
+  hitY(){return GY-S*1.5}, // just above the characters' heads
+  init(){
+    const L=this.lv(),beat=60/L.bpm;this.notes=[];this.jump=[0,0,0];this.flash=[0,0,0];this.t=0;this.audio=null;
+    this.cnt={p:0,g:0,o:0,m:0};
+    // bar by bar from bar 1 (the song plays one bar first); a pattern is kept for 2 bars, then another is picked
+    const bars=Math.floor((this.sec-2-L.offset)/(beat*4));let pat=null;
+    for(let bar=1;bar<bars;bar++){
+      if(bar%2===1){const pool=bar<bars/3?L.pool:L.pool2;pat=pool[Math.floor(Math.random()*pool.length)]}
+      for(const[bb,ln]of pat)this.notes.push({t:L.offset+(bar*4+bb)*beat,ln,done:0,col:Math.floor(Math.random()*5)});
+    }
+    this.notes.sort((a,b)=>a.t-b.t);
+  },
+  begin(){
+    const L=this.lv();this.clock=0;
+    if(!muted){try{this.audio=new Audio(L.file);this.audio.volume=.6;this.audio.play().catch(()=>{this.audio=null})}catch(e){this.audio=null}}
+  },
+  stop(){if(this.audio){this.audio.pause();this.audio=null}},
+  now(){return this.audio&&this.audio.currentTime>0&&!this.audio.paused?this.audio.currentTime:this.clock},
+  press(dir){
+    if(mode!=='play')return;
+    const ln=dir<0?0:dir>0?2:1,L=this.lv(),now=this.now();this.jump[ln]=.32;this.flash[ln]=.15;tone([N.C5,N.E5,N.G5][ln],.06,0,'sine',.05);
+    const w=this.win();
+    let best=null,bd=1e9;for(const n of this.notes){if(n.done||n.ln!==ln)continue;const d=Math.abs(n.t-now);if(d<bd){bd=d;best=n}}
+    // pressing with no present near the target: a × and the combo breaks (no points lost), so mashing doesn't pay
+    if(!best||bd>w[2]){miss(this.laneX(ln),this.hitY(),'×');return}
+    best.done=1;const x=this.laneX(ln),y=this.hitY();
+    if(bd<=w[0]){this.cnt.p++;award(200,x,y,'ぴったり！',0);sfx.star();burst(x,y,14,true)}
+    else if(bd<=w[1]){this.cnt.g++;award(100,x,y,'いいね！',0);sfx.get(combo);burst(x,y,8,false)}
+    else{this.cnt.o++;award(50,x,y,'おしい！',0);sfx.get(combo)}
+  },
+  update(dt,play){
+    for(let i=0;i<3;i++){this.jump[i]=Math.max(0,this.jump[i]-dt);this.flash[i]=Math.max(0,this.flash[i]-dt)}
+    if(!play)return;
+    this.clock+=dt;const now=this.now(),L=this.lv();
+    const w2=this.win()[2];
+    for(const n of this.notes)if(!n.done&&now-n.t>w2){n.done=1;this.cnt.m++;miss(this.laneX(n.ln),this.hitY(),'ミス')}
+    // song over (all notes passed, or the audio ended): finish the round
+    const last=this.notes.length?this.notes[this.notes.length-1].t:0;
+    if(now>last+1.5||(this.audio&&this.audio.ended))left=Math.min(left,.01);
+  },
+  resultText(){const c=this.cnt;return `ぴったり ${c.p}・いいね ${c.g}・おしい ${c.o}・ミス ${c.m}`},
+  // かんたん: the sticker is for an all-ぴったり run (every present caught perfectly)
+  prizeOk(){return ch===0&&this.notes.length>0&&this.cnt.p===this.notes.length},
+  draw(){
+    const L=this.lv(),now=this.now(),hy=this.hitY(),top=H*.17,lw=Math.min(W*.22,S*1.5)*.82,R=this.targetR(),bt=this.beat();
+    // beat pulse (1 on the beat, fading over a quarter of the beat): the targets and trampolines bounce in time
+    const bp=now>L.offset?Math.max(0,1-(((now-L.offset)/bt)%1)*4):0;
+    for(let i=0;i<3;i++){
+      const x=this.laneX(i),col=RHY_LANE_COL[i];
+      g.fillStyle=this.flash[i]>0?'rgba(255,255,255,.16)':'rgba(255,255,255,.06)';g.fillRect(x-lw/2,top-S*.2,lw,hy-top+S*.2);
+      // round target, the size of a present: press when the present sits exactly inside it
+      const pr=R*(1+.07*bp);g.fillStyle=col[1];g.globalAlpha=.18+.12*bp;g.beginPath();g.arc(x,hy,pr,0,7);g.fill();g.globalAlpha=1;
+      g.strokeStyle='#fff';g.lineWidth=5;g.beginPath();g.arc(x,hy,pr,0,7);g.stroke();
+    }
+    // approach rings: each present's ring shrinks from twice the size onto the target exactly at its beat
+    for(const n of this.notes){
+      if(n.done)continue;const dtn=n.t-now;if(dtn<0||dtn>.9)continue;
+      const x=this.laneX(n.ln),k=dtn/.9;g.strokeStyle=RHY_LANE_COL[n.ln][1];g.lineWidth=7;g.globalAlpha=.35+.65*(1-k);
+      g.beginPath();g.arc(x,hy,R*(1+1.3*k),0,7);g.stroke();g.globalAlpha=1;
+      if(dtn<L.win[0]){g.fillStyle='rgba(255,255,255,.35)';g.beginPath();g.arc(x,hy,R,0,7);g.fill()}
+    }
+    // falling presents
+    for(const n of this.notes){
+      if(n.done)continue;const k=(n.t-now)/L.fall;if(k>1.05||k<-.4)continue;
+      const y=hy-k*(hy-top);drawItem(g,'present',this.laneX(n.ln),y,S*.46,0,n.col);
+    }
+    // trampolines, characters, and the button picture under each lane
+    for(let i=0;i<3;i++){
+      const x=this.laneX(i),col=RHY_LANE_COL[i],sq=this.flash[i]>0?.6:1-.12*bp,jh=Math.sin(Math.min(1,this.jump[i]/.32)*Math.PI)*S*.55+bp*S*.04;
+      g.fillStyle=col[2];g.fillRect(x-S*.4,GY-S*.32,S*.06,S*.3);g.fillRect(x+S*.34,GY-S*.32,S*.06,S*.3);
+      g.fillStyle=col[1];g.beginPath();g.ellipse(x,GY-S*.34,S*.46,S*.1*sq,0,0,7);g.fill();
+      const im=fulls[i];if(ok(im)){const ih=S*.95,iw=ih*im.naturalWidth/im.naturalHeight;g.drawImage(im,x-iw/2,GY-S*.38-ih-jh,iw,ih)}
+      const r=Math.min(W,H)*.04,by=H-r*1.25;
+      if(i===1)starBtn(x,by,r,isD());else arrowBtn(x,by,r,i===0?-1:1,i===0?isL():isR(),'down');
+    }
+  }
+};
+// on-screen picture of the yellow ★ key (matches .key.y in CSS)
+function starBtn(x,y,r,on){
+  g.fillStyle='rgba(0,0,0,.3)';g.beginPath();g.arc(x,y+r*.12,r,0,7);g.fill();
+  if(on){g.fillStyle='rgba(255,255,255,.35)';g.beginPath();g.arc(x,y,r*1.25,0,7);g.fill()}
+  const cy=y+(on?r*.08:0),gr=g.createRadialGradient(x-r*.3,cy-r*.35,r*.1,x,cy,r);
+  gr.addColorStop(0,'#fff3a6');gr.addColorStop(.55,'#ffd21f');gr.addColorStop(1,'#d99a00');
+  g.fillStyle=gr;g.beginPath();g.arc(x,cy,r,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=Math.max(3,r*.1);g.stroke();
+  star(g,x,cy,r*.55,'#fff');
+}
+
+/* =================== GAME 5: survivor (Christmas version of cosmo_surviver) ===================
+   Move left/right along the bottom (blue/red); snowballs fire automatically at the nearest enemy.
+   Snowmen, crows and trees come down from the top; a giant snowman at 45 s and the director's sleigh (boss) at 72 s.
+   Enemies drop stars: collect them to level up, which pauses the game for a 3-way upgrade pick (blue/red + ★).
+   5 hearts: touching an enemy or the boss's poop costs one; at 0 the round ends. */
+const SV_UPS=[
+  {k:'dmg',icon:'⚔️',name:'つよさ アップ',desc:'いっぱつが\nつよくなる'},{k:'rate',icon:'⚡',name:'はやうち',desc:'たくさん\nうてる'},{k:'shots',icon:'🌟',name:'たま ふえる',desc:'いちどに\nたくさん とぶ'},
+  {k:'speed',icon:'🏃',name:'はやあし',desc:'はやく\nうごける'},{k:'heal',icon:'❤️',name:'かいふく',desc:'ハートが\nふえる'},{k:'pierce',icon:'💥',name:'つらぬく',desc:'てきを\nつきぬける'},
+  {k:'magnet',icon:'🧲',name:'マグネット',desc:'キラキラを\nすいよせる'},{k:'orb',icon:'🛡️',name:'ぐるぐる バリア',desc:'まわりを まわって\nまもってくれる'}
+];
+const SV_FOES={
+  snow:{hp:2,spd:.55,pts:100,r:.32,xp:1},crow:{hp:1,spd:1.15,pts:150,r:.28,xp:1},tree:{hp:6,spd:.4,pts:300,r:.36,xp:2},
+  big:{hp:60,spd:.22,pts:2000,r:.8,xp:8},boss:{hp:160,spd:0,pts:8000,r:1,xp:0}
+};
+function drawHeart(c,x,y,s,col){c.fillStyle=col;c.beginPath();c.moveTo(x,y+s*.35);c.bezierCurveTo(x-s*.9,y-s*.25,x-s*.35,y-s*.85,x,y-s*.35);
+  c.bezierCurveTo(x+s*.35,y-s*.85,x+s*.9,y-s*.25,x,y+s*.35);c.fill()}
+const Survivor={
+  id:'survivor',name:'スノーサバイバー',desc:'あお・あかで うごいて ゆきだまで てきを たおそう！',unit:'たおした かず',
+  hint:'あおで ひだり、あかで みぎ。こうげきは じどう！',hint2:'キラキラを あつめて レベルアップ！ ★で えらぼう',sec:90,gmax:12,autoFire:2,
+  thumb(c,w,h){c.fillStyle='#132a5c';c.fillRect(0,0,w,h);c.fillStyle='#eef5ff';c.fillRect(0,h*.86,w,h*.14);
+    drawObstacle(c,'snowman',w*.3,h*.42,h*.42);drawObstacle(c,'tree',w*.72,h*.36,h*.36);
+    c.fillStyle='#fff';for(const[x,y]of[[.46,.5],[.5,.38],[.55,.6]]){c.beginPath();c.arc(w*x,h*y,h*.03,0,7);c.fill()}
+    const im=fulls[2];if(ok(im)){const ih=h*.4,iw=ih*im.naturalWidth/im.naturalHeight;c.drawImage(im,w*.5-iw/2,h*.86-ih,iw,ih)}},
+  init(){
+    this.foes=[];this.balls=[];this.gems=[];this.poops=[];this.hp=5;this.maxHp=5;this.x=W/2;this.inv=0;this.t=0;
+    this.st={dmg:1,rate:.55,shots:1,speed:1,pierce:0,magnet:S*1.1,orb:0};this.fireT=.6;this.spawnT=1;
+    this.xp=0;this.need=5;this.lv=1;this.choose=null;this.kills=0;this.bigDone=0;this.bossDone=0;this.bossDead=0;this.over=0;this.orbA=0;this.slash=0;
+    // boss music: switch only if a boss track exists (a file picked in BGMせってい, or boss_kanchou.mp3 in the folder)
+    this.bossMusic=!!userTrack.boss;if(!this.bossMusic)checkFolder('boss').then(ok=>{this.bossMusic=ok});
+  },
+  paused(){return !!this.choose},
+  py(){return GY-S*.5},
+  // blue/red move by being held (see update); during a level-up they move the cursor and ★ picks; otherwise ★ = special
+  press(dir){
+    if(mode!=='play')return;
+    if(this.choose){if(dir){this.choose.i=(this.choose.i+dir+3)%3;sfx.move()}else this.pick();return}
+    if(dir===0)fire();
+  },
+  levelUp(){
+    this.lv++;const pool=SV_UPS.filter(u=>!(u.k==='shots'&&this.st.shots>=5)&&!(u.k==='orb'&&this.st.orb>=4));
+    const opts=[];while(opts.length<3){const u=pool[Math.floor(Math.random()*pool.length)];if(!opts.includes(u))opts.push(u)}
+    this.choose={opts,i:1};[N.C5,N.E5,N.G5,N.C6].forEach((f,i)=>tone(f,.15,i*.06,'square',.07));
+  },
+  pick(){
+    const u=this.choose.opts[this.choose.i],s=this.st;
+    if(u.k==='dmg')s.dmg+=1;else if(u.k==='rate')s.rate*=.78;else if(u.k==='shots')s.shots++;else if(u.k==='speed')s.speed*=1.2;
+    else if(u.k==='heal'){this.maxHp=Math.min(8,this.maxHp+1);this.hp=Math.min(this.maxHp,this.hp+2)}
+    else if(u.k==='pierce')s.pierce++;else if(u.k==='magnet')s.magnet*=1.5;else if(u.k==='orb')s.orb++;
+    this.choose=null;this.inv=Math.max(this.inv,.6);sfx.star();texts.push({x:this.x,y:this.py()-S*.9,txt:u.icon+' '+u.name,l:1.2,big:1});
+  },
+  spawn(type,x){const d=SV_FOES[type];this.foes.push({type,x:x??S*.6+Math.random()*(W-S*1.2),y:type==='boss'?-S:H*.12,hp:d.hp,max:d.hp,hit:0,ph:Math.random()*6,orbCD:0})},
+  hurt(x,y){
+    if(this.inv>0||this.over)return;
+    this.hp--;this.inv=1.2;this.hurtFx=.5;miss(x,y,'いたっ！');sfx.snow();p.say='いたた…';p.sayT=.8;
+    texts.push({x:this.x,y:GY-S*1.6,txt:'❤ -1',l:1,big:1,col:'#ff4d6d'});
+    if(this.hp<=0){this.over=1;texts.push({x:W/2,y:H*.42,txt:'ゲームオーバー',l:2,big:1,huge:1});left=Math.min(left,1.2)}
+  },
+  kill(f,i){
+    const d=SV_FOES[f.type];this.foes.splice(i,1);this.kills++;
+    award(d.pts,f.x,f.y,f.type==='boss'?'かんちょう げきたい！':f.type==='big'?'おおきな ゆきだるまを たおした！':'',CH[ch].x2);
+    if(f.type==='boss'){this.bossDead=1;pinkBurst(f.x,f.y);comboFanfare(30);burst(f.x,f.y,40,true)}else burst(f.x,f.y,f.type==='big'?30:8,f.type==='big');
+    for(let k=0;k<d.xp;k++)this.gems.push({x:f.x+(Math.random()-.5)*S*.4,y:f.y,vy:S*(.6+Math.random()*.4)});
+  },
+  fire(){
+    const c=CH[ch];
+    if(c.chop){this.slash=.7;tone(180,.25,0,'sawtooth',.12);
+      for(let i=this.foes.length-1;i>=0;i--){const f=this.foes[i];if(f.type==='boss'||f.type==='big'){f.hp-=25;f.hit=.15;if(f.hp<=0)this.kill(f,i)}else this.kill(f,i)}}
+    if(c.magnet)for(const gm of this.gems)gm.pull=1;
+  },
+  update(dt,play){
+    if(!play||this.choose)return;
+    const c=CH[ch],on=spOn(),slow=on&&c.slow?.35:1,py=this.py();this.t+=dt;
+    if(this.inv>0)this.inv-=dt;if(this.slash>0)this.slash-=dt;
+    // move
+    const sp=W*.5*this.st.speed*dt;if(isL())this.x-=sp;if(isR())this.x+=sp;this.x=Math.min(Math.max(this.x,S*.45),W-S*.45);
+    // enemies arrive faster over time; crows from 10 s, trees from 25 s, giant snowman at 45 s, the director at 72 s
+    this.spawnT-=dt;if(this.spawnT<=0){
+      const r=Math.random(),t=this.t;this.spawn(t>25&&r<.22?'tree':t>10&&r<.5?'crow':'snow');
+      this.spawnT=Math.max(.32,1.15-t/90*.85)*(.7+Math.random()*.6)}
+    if(!this.bigDone&&this.t>=45){this.bigDone=1;this.spawn('big',W/2);texts.push({x:W/2,y:H*.35,txt:'おおきな ゆきだるまが きた！',l:1.6,big:1})}
+    if(!this.bossDone&&this.t>=72){this.bossDone=1;this.spawn('boss',W/2);directorAlert();if(this.bossMusic)playMusic('boss',true);texts.push({x:W/2,y:H*.35,txt:'かんちょうが きた！ たおせ！',l:1.8,big:1,col:'#ff5fb0'})}
+    // auto-fire at the nearest enemy
+    this.fireT-=dt;if(this.fireT<=0&&this.foes.length){
+      this.fireT=this.st.rate;let tg=null,bd=1e9;for(const f of this.foes){const d=Math.hypot(f.x-this.x,f.y-py);if(d<bd){bd=d;tg=f}}
+      const a=Math.atan2(tg.y-py,tg.x-this.x),n=this.st.shots;
+      for(let k=0;k<n;k++){const aa=a+(k-(n-1)/2)*.14;this.balls.push({x:this.x,y:py-S*.4,vx:Math.cos(aa)*S*7,vy:Math.sin(aa)*S*7,pierce:this.st.pierce})}
+      // throw: a short whoosh and a little recoil squash on the player
+      this.throwT=.15;tone(900,.06,0,'triangle',.05);tone(1500,.05,.02,'sine',.03);
+    }
+    for(const b of this.balls){b.x+=b.vx*dt;b.y+=b.vy*dt}
+    // enemies move
+    for(const f of this.foes){
+      const d=SV_FOES[f.type];if(f.hit>0)f.hit-=dt;if(f.orbCD>0)f.orbCD-=dt;
+      if(f.type==='boss'){f.y+=(H*.28-f.y)*Math.min(1,dt*1.5);f.x=W/2+Math.sin(this.t*.9)*W*.33;
+        f.dropT=(f.dropT??1.2)-dt*slow;if(f.dropT<=0){f.dropT=1.1;this.poops.push({x:f.x,y:f.y+S*.4,vy:S*2.2})}}
+      else{f.y+=d.spd*S*dt*slow*(1+this.t/180);
+        if(f.type==='crow')f.x+=Math.sin(this.t*4+f.ph)*S*1.6*dt*slow;else f.x+=Math.sign(this.x-f.x)*S*.25*dt*slow;
+        f.x=Math.min(Math.max(f.x,S*.4),W-S*.4)} // never off the sides of the screen
+    }
+    // snowballs hit enemies
+    for(const b of this.balls){if(b.dead)continue;
+      for(let i=this.foes.length-1;i>=0;i--){const f=this.foes[i],r=SV_FOES[f.type].r*S;
+        if(Math.hypot(f.x-b.x,f.y-b.y)<r+S*.08&&!(b.hitSet&&b.hitSet.has(f))){
+          f.hp-=this.st.dmg;f.hit=.1;tone(500,.03,0,'square',.03);(b.hitSet||(b.hitSet=new Set())).add(f);
+          for(let q=0;q<7;q++)parts.push({x:b.x,y:b.y,vx:(Math.random()-.5)*360,vy:-Math.random()*260,l:.4,c:q%2?'#ffffff':'#bfefff',r:3+Math.random()*3}); // snow splash
+          if(f.hp<=0)this.kill(f,i);if(b.pierce--<=0){b.dead=1;break}}}}
+    this.balls=this.balls.filter(b=>!b.dead&&b.y>-S&&b.x>-S&&b.x<W+S);
+    // ornaments circle the player and hit what they touch
+    this.orbA+=dt*3;
+    for(let k=0;k<this.st.orb;k++){const a=this.orbA+k*Math.PI*2/this.st.orb,ox=this.x+Math.cos(a)*S*.95,oy=py-S*.3+Math.sin(a)*S*.95;
+      for(let i=this.foes.length-1;i>=0;i--){const f=this.foes[i];if(f.orbCD<=0&&Math.hypot(f.x-ox,f.y-oy)<SV_FOES[f.type].r*S+S*.15){
+        f.hp-=this.st.dmg+1;f.hit=.1;f.orbCD=.4;if(f.hp<=0)this.kill(f,i)}}}
+    // enemies reaching you or the bottom
+    for(let i=this.foes.length-1;i>=0;i--){const f=this.foes[i];if(f.type==='boss')continue;const r=SV_FOES[f.type].r*S;
+      if(Math.hypot(f.x-this.x,f.y-(py-S*.3))<r+S*.35){this.hurt(f.x,f.y);if(f.type!=='big')this.foes.splice(i,1);continue}
+      // reaching the bottom just goes away (no damage: only touching the player hurts, so nothing hurts "from nowhere")
+      if(f.y>GY+S*.3){this.foes.splice(i,1)}}
+    // the boss's poop
+    for(const pp of this.poops){pp.y+=pp.vy*dt*slow;if(!pp.done&&Math.hypot(pp.x-this.x,pp.y-(py-S*.3))<S*.45){pp.done=1;this.hurt(pp.x,pp.y);p.say='くさっ！'}}
+    this.poops=this.poops.filter(pp=>!pp.done&&pp.y<H+S);
+    // stars (xp): fall, get pulled in by the magnet, level up
+    for(const gm of this.gems){const d=Math.hypot(gm.x-this.x,gm.y-py);
+      if(gm.pull||d<this.st.magnet){const k=Math.min(1,dt*8);gm.x+=(this.x-gm.x)*k;gm.y+=(py-gm.y)*k}else gm.y=Math.min(GY-S*.1,gm.y+gm.vy*dt);
+      if(d<S*.4){gm.got=1;score+=20;this.xp++;tone(1500,.04,0,'sine',.05)}}
+    if(this.gems.some(gm=>gm.got)){this.gems=this.gems.filter(gm=>!gm.got);updHud()}
+    if(this.xp>=this.need&&!this.over){this.xp-=this.need;this.need=Math.round(this.need*1.35+2);this.levelUp()}
+  },
+  resultText(){return `たおした てき ${this.kills}・レベル ${this.lv}`+(this.bossDead?'・かんちょう げきたい！':'')},
+  draw(){
+    const py=this.py();
+    // xp gems: a glowing aqua crystal (not a star, so they don't blend into the background stars)
+    for(const gm of this.gems){const s=S*.15,bob=Math.sin(elapsed*6+gm.x)*s*.15,y=gm.y+bob,pu=.55+.45*Math.sin(elapsed*8+gm.x);
+      g.fillStyle=`rgba(120,255,240,${.18+.2*pu})`;g.beginPath();g.arc(gm.x,y,s*1.4,0,7);g.fill();
+      g.fillStyle='#4de3ff';g.beginPath();g.moveTo(gm.x,y-s);g.lineTo(gm.x+s*.7,y-s*.15);g.lineTo(gm.x,y+s);g.lineTo(gm.x-s*.7,y-s*.15);g.closePath();g.fill();
+      g.strokeStyle='#fff';g.lineWidth=2;g.stroke();
+      g.fillStyle='rgba(255,255,255,.75)';g.beginPath();g.moveTo(gm.x,y-s);g.lineTo(gm.x+s*.25,y-s*.15);g.lineTo(gm.x,y+s*.2);g.lineTo(gm.x-s*.35,y-s*.15);g.closePath();g.fill()}
+    for(const f of this.foes){
+      if(f.type==='boss')drawDirector(g,f.x,f.y,S*2.4,1);
+      else if(f.type==='crow')drawCrow(g,f.x,f.y,S*.55,f.ph,0);
+      else if(f.type==='tree')drawObstacle(g,'tree',f.x,f.y+S*.38,S*.8);
+      else{const sc=f.type==='big'?2.1:.75;drawObstacle(g,'snowman',f.x,f.y+S*sc*.45,S*sc);
+        if(f.type==='big'){const bw=S*1.4;g.fillStyle='rgba(0,0,0,.5)';g.fillRect(f.x-bw/2,f.y-S*1.2,bw,S*.12);g.fillStyle='#5ab2ff';g.fillRect(f.x-bw/2,f.y-S*1.2,bw*Math.max(0,f.hp/f.max),S*.12)}}
+      if(f.hit>0){g.fillStyle='rgba(255,255,255,.55)';g.beginPath();g.arc(f.x,f.y,SV_FOES[f.type].r*S,0,7);g.fill()}
+    }
+    for(const pp of this.poops)drawItem(g,'prank',pp.x,pp.y,S*.42);
+    // snowballs fly like little comets: a glowing aqua tail behind a white ball
+    for(const b of this.balls){
+      const sp=Math.hypot(b.vx,b.vy)||1,ux=b.vx/sp,uy=b.vy/sp,len=S*.7,r=S*.11;
+      const gr=g.createLinearGradient(b.x,b.y,b.x-ux*len,b.y-uy*len);gr.addColorStop(0,'rgba(140,230,255,.85)');gr.addColorStop(1,'rgba(140,230,255,0)');
+      g.strokeStyle=gr;g.lineWidth=r*1.6;g.lineCap='round';g.beginPath();g.moveTo(b.x,b.y);g.lineTo(b.x-ux*len,b.y-uy*len);g.stroke();
+      g.fillStyle='rgba(160,235,255,.45)';g.beginPath();g.arc(b.x,b.y,r*1.5,0,7);g.fill();
+      g.fillStyle='#fff';g.beginPath();g.arc(b.x,b.y,r,0,7);g.fill();g.strokeStyle='#7fd6ff';g.lineWidth=3;g.stroke();
+    }
+    for(let k=0;k<this.st.orb;k++){const a=this.orbA+k*Math.PI*2/this.st.orb,ox=this.x+Math.cos(a)*S*.95,oy=py-S*.3+Math.sin(a)*S*.95;
+      g.fillStyle=['#d8352c','#f6c445','#1f9a5a','#5ab2ff'][k%4];g.beginPath();g.arc(ox,oy,S*.13,0,7);g.fill();g.fillStyle='rgba(255,255,255,.6)';g.beginPath();g.arc(ox-S*.04,oy-S*.04,S*.04,0,7);g.fill()}
+    // the player (blinks while invincible)
+    if(this.throwT>0)this.throwT-=1/60;
+    const im=fulls[ch];if(ok(im)&&!(this.inv>0&&Math.sin(elapsed*30)>0)){const sq=this.throwT>0?.08:0,ih=S*1.05*(1-sq),iw=S*1.05*im.naturalWidth/im.naturalHeight*(1+sq);g.drawImage(im,this.x-iw/2,GY-ih,iw,ih)}
+    // life hearts right above the player's head (always in view), plus a red screen edge when hurt
+    const hs=S*.2,hy0=GY-S*1.22;
+    for(let k=0;k<this.maxHp;k++)drawHeart(g,this.x+(k-(this.maxHp-1)/2)*hs*1.15,hy0,hs,k<this.hp?'#ff4d6d':'rgba(255,255,255,.3)');
+    if(this.hurtFx>0){this.hurtFx-=1/60;g.save();g.globalAlpha=Math.max(0,this.hurtFx*1.6);g.strokeStyle='#ff2d4a';g.lineWidth=30;g.strokeRect(15,15,W-30,H-30);g.restore()}
+    drawBubble(this.x+S*.2,GY-S*1.55);
+    if(this.slash>0){g.save();g.globalAlpha=this.slash/.7;g.strokeStyle='#fff';g.lineCap='round';g.lineWidth=24;g.beginPath();g.moveTo(W*.05,H*.15);g.lineTo(W*.95,H*.85);g.stroke();g.restore()}
+    // hearts, and the level / star bar along the ground
+    const bx=W*.2,bw=W*.6,by=H-H*.035;g.fillStyle='rgba(11,26,61,.6)';g.fillRect(bx,by-6,bw,12);g.fillStyle='#4de3ff';g.fillRect(bx,by-6,bw*Math.min(1,this.xp/this.need),12);
+    g.textAlign='center';g.textBaseline='middle';outlined('Lv '+this.lv,bx-S*.35,by,S*.2,'#fff');
+    const r=Math.min(W,H)*.06;arrowBtn(r*1.4,H-r*1.4,r,-1,isL());arrowBtn(W-r*1.4,H-r*1.4,r,1,isR());
+    // big named HP bars at the top while the big snowman / director are out
+    {let k=0;for(const f of this.foes){if(f.type!=='boss'&&f.type!=='big')continue;
+      const boss=f.type==='boss',bw=Math.min(W*.36,S*3.6),bh=Math.max(14,S*.1),bx2=W/2-bw/2,by2=Math.max(H*.24,150)+k*(bh+S*.36),p=Math.max(0,f.hp/f.max);
+      g.fillStyle='rgba(5,12,32,.7)';rrect(g,bx2-5,by2-5,bw+10,bh+10,8);g.fill();
+      g.fillStyle=boss?'#ff5fb0':'#5ab2ff';rrect(g,bx2,by2,Math.max(bh*.5,bw*p),bh,6);g.fill();
+      g.strokeStyle='#fff';g.lineWidth=2;rrect(g,bx2,by2,bw,bh,6);g.stroke();
+      g.textAlign='left';g.textBaseline='bottom';outlined(boss?'かんちょう':'おおきな ゆきだるま',bx2,by2-6,S*.15,'#fff');g.textAlign='center';g.textBaseline='middle';
+      if(++k>=2)break}}
+    if(this.choose)this.drawChoose();
+  },
+  // level-up: three cards, blue/red move the highlight, ★ picks
+  drawChoose(){
+    g.fillStyle='rgba(5,12,32,.72)';g.fillRect(0,0,W,H);
+    g.textAlign='center';g.textBaseline='middle';outlined('レベルアップ！',W/2,H*.24,S*.34,'#ffe14d');
+    const cw=Math.min(W*.2,S*1.6,H*.3),ch2=cw*1.2,gap=cw*.15;
+    this.choose.opts.forEach((u,i)=>{
+      const x=W/2+(i-1)*(cw+gap),y=H*.56,sel=i===this.choose.i,sc=sel?1.08+Math.sin(elapsed*6)*.02:1;
+      g.save();g.translate(x,y);g.scale(sc,sc);
+      g.fillStyle=sel?'#fff7c2':'#fbfdff';rrect(g,-cw/2,-ch2/2,cw,ch2,24);g.fill();
+      if(sel){g.strokeStyle='#d8352c';g.lineWidth=10;g.stroke()}
+      g.font=`${Math.round(cw*.32)}px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif`;g.fillText(u.icon,0,-ch2*.24);
+      outlined(u.name,0,ch2*.07,Math.min(cw*.13,S*.24),'#3a2418','#fff');
+      const dl=(u.desc||'').split('\n'),dfs=Math.min(cw*.085,S*.16);g.fillStyle='#5a4a3a';g.font=`bold ${Math.round(dfs)}px sans-serif`;
+      dl.forEach((t,j)=>g.fillText(t,0,ch2*.25+j*dfs*1.25));g.restore();
+      if(sel)outlined('これ！',x,y-ch2*.62,S*.24,'#fff');
+    });
+    const r=Math.min(W,H)*.04,yb=H*.82;
+    arrowBtn(W/2-S*2.1,yb,r,-1,isL());arrowBtn(W/2-S*1.2,yb,r,1,isR());outlined('えらぶ',W/2-S*1.65,yb+r*1.7,S*.2,'#fff');
+    starBtn(W/2+S*1.4,yb,r,isD());outlined('けってい',W/2+S*1.4,yb+r*1.7,S*.2,'#fff');
+  }
+};
+
+/* =================== GAME 6: ornament pop (an original "shoot and match 3" puzzle) ===================
+   Ornaments hang in a honeycomb grid. Aim the launcher (hold blue = turn left, hold red = turn right), ★ = shoot.
+   3 or more of one colour touching pop; anything left hanging from nothing falls for a bonus.
+   A new row pushes in from the top every so often; if an ornament crosses the red line the bottom rows drop away.
+   Grid: rows of ORN_COLS / ORN_COLS-1 cells; a row is "shifted" (half a cell right) when (r + par) is odd. */
+const ORN_COLORS=[['#ff8a8a','#e53945','#a31622'],['#8ff0b5','#2fbf71','#1a7a45'],['#a9ccff','#3d8bfd','#1d55b3'],['#fff0a8','#ffc93c','#c98f00']];
+const ORN_COLS=10;
+// k = 99 is the rainbow ornament from the napo special (matches any colour)
+function drawOrnament(c,x,y,r,k){
+  let gr;
+  if(k===99){gr=c.createLinearGradient(x-r,y-r,x+r,y+r);['#ff4d6d','#ff9f43','#ffe14d','#5be37d','#4dc3ff','#a77bff'].forEach((cc,i)=>gr.addColorStop(i/5,cc))}
+  else{const col=ORN_COLORS[k%ORN_COLORS.length];gr=c.createRadialGradient(x-r*.35,y-r*.35,r*.1,x,y,r);gr.addColorStop(0,col[0]);gr.addColorStop(.6,col[1]);gr.addColorStop(1,col[2])}
+  c.fillStyle=gr;c.beginPath();c.arc(x,y,r*.92,0,7);c.fill();
+  c.fillStyle='#d9a21f';c.fillRect(x-r*.22,y-r*1.02,r*.44,r*.22);
+  c.fillStyle='rgba(255,255,255,.7)';c.beginPath();c.ellipse(x-r*.32,y-r*.32,r*.2,r*.12,-.7,0,7);c.fill();
+}
+const Puzzle={
+  id:'puzzle',name:'オーナメントポップ',desc:'おなじ いろを 3つ つなげて けそう！',unit:'けした かず',
+  // the special fires by itself when the gauge is full (★ is the shoot button here)
+  hint:'あお・あかで ねらって ★で とばそう',hint2:'おなじ いろを 3つ くっつけると きえるよ！',sec:60,gmax:14,autoFire:.6,
+  thumb(c,w,h){c.fillStyle='#132a5c';c.fillRect(0,0,w,h);const r=h*.075;
+    for(let row=0;row<3;row++)for(let k=0;k<7-(row%2);k++)drawOrnament(c,w*.16+k*r*2.1+(row%2?r:0),h*.14+row*r*1.8,r,(row*3+k*2)%4);
+    c.strokeStyle='rgba(255,255,255,.6)';c.setLineDash([5,7]);c.lineWidth=3;c.beginPath();c.moveTo(w*.5,h*.82);c.lineTo(w*.62,h*.45);c.stroke();c.setLineDash([]);
+    drawOrnament(c,w*.5,h*.84,r*1.1,0)},
+  // play-field geometry (recomputed every frame so resizing works)
+  geo(){const pw=Math.min(W*.5,H*.95),R=pw/(ORN_COLS*2),left=W/2-pw/2,top=Math.max(H*.16,120);
+    return {pw,R,left,right:left+pw,top,lineY:H*.72,lx:W/2,ly:H*.81,rh:R*Math.sqrt(3)}},
+  cols(r){return (r+this.par)%2?ORN_COLS-1:ORN_COLS},
+  cell(r,c){const q=this.geo(),sh=(r+this.par)%2?q.R:0;return [q.left+q.R+c*2*q.R+sh,q.top+q.R+r*q.rh]},
+  nbrs(r,c){const odd=(r+this.par)%2,a=[[r,c-1],[r,c+1]],d=odd?[0,1]:[-1,0];
+    for(const dr of[-1,1])for(const dc of d)a.push([r+dr,c+dc]);
+    return a.filter(([rr,cc])=>rr>=0&&rr<this.grid.length&&cc>=0&&cc<this.cols(rr))},
+  // 3 colours for the first 25 s (easier for small children), then 4
+  nCol(){return this.t<25?3:4},
+  newRow(r){return Array.from({length:this.cols(r)},()=>Math.floor(Math.random()*this.nCol()))},
+  init(){this.t=0;this.par=0;this.grid=[];for(let r=0;r<4;r++)this.grid.push(this.newRow(r));
+    this.ang=-Math.PI/2;this.shot=null;this.cur=this.pick();this.next=this.pick();this.falls=[];this.pushT=18;this.popped=0;this.over=0;this.cool=0;this.rainbow=0},
+  // specials (auto-fire when the gauge is full): magnet = next 3 shots are rainbow (match any colour),
+  // slow = no new rows during the special (+ ×2 via award), chop = smash the bottom 2 rows
+  fire(){
+    const c=CH[ch];
+    if(c.magnet)this.rainbow=3;
+    if(c.chop){const from=Math.max(0,this.grid.length-2);let n=0;
+      for(let r=from;r<this.grid.length;r++)for(let cc=0;cc<this.cols(r);cc++)if(this.grid[r][cc]>=0){
+        const [x,y]=this.cell(r,cc);this.falls.push({x,y,vy:-S,vx:(Math.random()-.5)*S*2,k:this.grid[r][cc]});this.grid[r][cc]=-1;award(100,x,y,'',c.x2);n++}
+      while(this.grid.length&&this.grid[this.grid.length-1].every(v=>v<0))this.grid.pop();
+      this.popped+=n;tone(180,.25,0,'sawtooth',.12);texts.push({x:W/2,y:H*.45,txt:'バキッ！',l:1,big:1,huge:1})}
+  },
+  colorsLeft(){const s=new Set();for(const row of this.grid)for(const v of row)if(v>=0)s.add(v);return [...s]},
+  pick(){const l=this.colorsLeft();return l.length?l[Math.floor(Math.random()*l.length)]:Math.floor(Math.random()*this.nCol())},
+  // a tap nudges the aim a little; holding turns it smoothly (see update). ★ shoots.
+  press(dir){
+    if(mode!=='play'||this.over)return;
+    if(dir){this.ang=Math.min(-.2,Math.max(-Math.PI+.2,this.ang+dir*.04));return}
+    if(this.shot||this.cool>0)return;
+    const q=this.geo(),sp=q.pw*1.9;
+    if(this.rainbow>0){this.rainbow--;this.shot={x:q.lx,y:q.ly,vx:Math.cos(this.ang)*sp,vy:Math.sin(this.ang)*sp,k:99}}
+    else{this.shot={x:q.lx,y:q.ly,vx:Math.cos(this.ang)*sp,vy:Math.sin(this.ang)*sp,k:this.cur};this.cur=this.next;this.next=this.pick()}
+    this.cool=.15;tone(700,.06,0,'triangle',.06);
+  },
+  pushRow(){this.par^=1;this.grid.unshift(this.newRow(0));tone(200,.15,0,'sawtooth',.06)},
+  snap(s){
+    const q=this.geo();let best=null,bd=1e9;
+    const r0=Math.max(0,Math.round((s.y-q.top-q.R)/q.rh));
+    while(this.grid.length<=r0+1)this.grid.push(Array(this.cols(this.grid.length)).fill(-1));
+    for(let r=Math.max(0,r0-1);r<=r0+1;r++)for(let c=0;c<this.cols(r);c++){
+      if(this.grid[r][c]>=0)continue;
+      // must touch the ceiling or another ornament
+      if(r>0&&!this.nbrs(r,c).some(([rr,cc])=>this.grid[rr][cc]>=0))continue;
+      const [x,y]=this.cell(r,c),d=Math.hypot(x-s.x,y-s.y);if(d<bd){bd=d;best=[r,c]}}
+    if(!best)return;
+    const [r,c]=best;
+    // a rainbow ornament takes the colour most of its neighbours have, and pops with as few as 2
+    let k=s.k,need=3;
+    if(k===99){const cnt={};for(const[rr,cc]of this.nbrs(r,c)){const v=this.grid[rr][cc];if(v>=0)cnt[v]=(cnt[v]||0)+1}
+      const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];k=top?+top[0]:Math.floor(Math.random()*this.nCol());need=2}
+    this.grid[r][c]=k;
+    // same-colour group
+    const seen=new Set([r+','+c]),grp=[[r,c]];
+    for(let i=0;i<grp.length;i++)for(const[rr,cc]of this.nbrs(...grp[i])){const key=rr+','+cc;if(!seen.has(key)&&this.grid[rr][cc]===k){seen.add(key);grp.push([rr,cc])}}
+    if(grp.length>=need){
+      for(const[rr,cc]of grp){const [x,y]=this.cell(rr,cc);this.grid[rr][cc]=-1;award(100,x,y,'',CH[ch].x2);burst(x,y,6,false)}
+      this.popped+=grp.length;sfx.star();
+      // whatever no longer hangs from the top row falls
+      const keep=new Set(),st=[];for(let cc=0;cc<this.cols(0);cc++)if(this.grid[0][cc]>=0){keep.add('0,'+cc);st.push([0,cc])}
+      for(let i=0;i<st.length;i++)for(const[rr,cc]of this.nbrs(...st[i])){const key=rr+','+cc;if(!keep.has(key)&&this.grid[rr][cc]>=0){keep.add(key);st.push([rr,cc])}}
+      let fell=0;
+      for(let rr=0;rr<this.grid.length;rr++)for(let cc=0;cc<this.cols(rr);cc++)if(this.grid[rr][cc]>=0&&!keep.has(rr+','+cc)){
+        const [x,y]=this.cell(rr,cc);this.falls.push({x,y,vy:-S*1.5,vx:(Math.random()-.5)*S*2,k:this.grid[rr][cc]});this.grid[rr][cc]=-1;fell++;award(200,x,y,'',CH[ch].x2)}
+      if(fell)texts.push({x:W/2,y:H*.42,txt:fell+'こ おちた！',l:1,big:1});
+      this.popped+=fell;
+      while(this.grid.length&&this.grid[this.grid.length-1].every(v=>v<0))this.grid.pop();
+      // board cleared: big bonus and a fresh set
+      if(!this.colorsLeft().length){score+=3000;updHud();texts.push({x:W/2,y:H*.4,txt:'ぜんぶ けした！ +3000',l:1.8,big:1,huge:1});comboFanfare(30);
+        this.par=0;this.grid=[];for(let rr=0;rr<4;rr++)this.grid.push(this.newRow(rr))}
+    }else{miss(...this.cell(r,c),'');tone(300,.05,0,'sine',.05)}
+  },
+  update(dt,play){
+    if(!play||this.over)return;
+    const q=this.geo();if(this.cool>0)this.cool-=dt;this.t+=dt;
+    if(isL())this.ang-=1.5*dt;if(isR())this.ang+=1.5*dt;this.ang=Math.min(-.2,Math.max(-Math.PI+.2,this.ang));
+    // flight (in small steps so it can't skip past ornaments), bouncing off the side walls
+    const s=this.shot;
+    if(s)for(let k=0;k<6&&this.shot;k++){
+      s.x+=s.vx*dt/6;s.y+=s.vy*dt/6;
+      if(s.x<q.left+q.R){s.x=q.left+q.R;s.vx=Math.abs(s.vx)}if(s.x>q.right-q.R){s.x=q.right-q.R;s.vx=-Math.abs(s.vx)}
+      let hit=s.y<=q.top+q.R;
+      if(!hit)for(let r=0;r<this.grid.length&&!hit;r++)for(let c=0;c<this.cols(r);c++){if(this.grid[r][c]<0)continue;const [x,y]=this.cell(r,c);if(Math.hypot(x-s.x,y-s.y)<q.R*1.75){hit=true;break}}
+      if(hit){this.snap(s);this.shot=null}
+    }
+    for(const f of this.falls){f.vy+=H*2*dt;f.y+=f.vy*dt;f.x+=f.vx*dt}this.falls=this.falls.filter(f=>f.y<H+S);
+    // a new row pushes in from the top, faster as time goes on
+    const prog=1-left/this.sec;if(!(spOn()&&CH[ch].slow))this.pushT-=dt;if(this.pushT<=0){this.pushT=Math.max(10,18-prog*8);this.pushRow()}
+    // crossing the red line doesn't end the round (small children would be out in seconds): the bottom 3 rows
+    // drop away with no points, the combo breaks, and play goes on for the full time
+    for(let r=0;r<this.grid.length;r++)if(this.grid[r].some(v=>v>=0)&&this.cell(r,0)[1]+q.R>q.lineY){
+      const from=Math.max(0,this.grid.length-3);
+      for(let rr=from;rr<this.grid.length;rr++)for(let cc=0;cc<this.cols(rr);cc++)if(this.grid[rr][cc]>=0){
+        const [x,y]=this.cell(rr,cc);this.falls.push({x,y,vy:0,vx:(Math.random()-.5)*S,k:this.grid[rr][cc]});this.grid[rr][cc]=-1}
+      while(this.grid.length&&this.grid[this.grid.length-1].every(v=>v<0))this.grid.pop();
+      miss(W/2,q.lineY,'');texts.push({x:W/2,y:H*.45,txt:'あぶない！',l:1.4,big:1,col:'#ff4d6d'});sfx.snow();break}
+  },
+  resultText(){return `けした オーナメント ${this.popped}こ`},
+  draw(){
+    const q=this.geo();
+    g.fillStyle='rgba(255,255,255,.06)';g.fillRect(q.left,q.top,q.pw,q.ly-q.top+q.R);
+    g.strokeStyle='rgba(255,255,255,.35)';g.lineWidth=4;g.strokeRect(q.left,q.top,q.pw,q.ly-q.top+q.R);
+    g.strokeStyle='#ff4d6d';g.setLineDash([14,10]);g.lineWidth=4;g.beginPath();g.moveTo(q.left,q.lineY);g.lineTo(q.right,q.lineY);g.stroke();g.setLineDash([]);
+    for(let r=0;r<this.grid.length;r++)for(let c=0;c<this.cols(r);c++)if(this.grid[r][c]>=0){const [x,y]=this.cell(r,c);drawOrnament(g,x,y,q.R,this.grid[r][c])}
+    for(const f of this.falls)drawOrnament(g,f.x,f.y,q.R,f.k);
+    // aim guide: dotted path with wall bounces
+    if(mode==='play'&&!this.shot){let x=q.lx,y=q.ly,vx=Math.cos(this.ang),vy=Math.sin(this.ang);g.fillStyle='rgba(255,255,255,.75)';
+      for(let i=0;i<60&&y>q.top+q.R;i++){x+=vx*q.R*.9;y+=vy*q.R*.9;if(x<q.left+q.R){x=q.left+q.R;vx=-vx}if(x>q.right-q.R){x=q.right-q.R;vx=-vx}
+        if(i%2===0){g.beginPath();g.arc(x,y,Math.max(2,q.R*.12),0,7);g.fill()}}}
+    if(this.shot)drawOrnament(g,this.shot.x,this.shot.y,q.R,this.shot.k);
+    // launcher: the loaded ornament, an arrow showing the aim, the next one waiting, and the player beside it
+    g.save();g.translate(q.lx,q.ly);g.rotate(this.ang+Math.PI/2);g.fillStyle='#f6c445';g.beginPath();g.moveTo(0,-q.R*2.4);g.lineTo(-q.R*.5,-q.R*1.4);g.lineTo(q.R*.5,-q.R*1.4);g.fill();g.restore();
+    if(!this.shot)drawOrnament(g,q.lx,q.ly,q.R,this.rainbow>0?99:this.cur);
+    if(this.rainbow>0){g.textAlign='center';g.textBaseline='middle';outlined('にじいろ ×'+this.rainbow,q.lx+q.R*3.2,q.ly+q.R*.4,S*.18,'#fff')}
+    g.fillStyle='rgba(255,255,255,.15)';g.beginPath();g.arc(q.lx-q.R*3.2,q.ly+q.R*.4,q.R*.95,0,7);g.fill();drawOrnament(g,q.lx-q.R*3.2,q.ly+q.R*.4,q.R*.75,this.next);
+    g.textAlign='center';g.textBaseline='middle';outlined('つぎ',q.lx-q.R*3.2,q.ly+q.R*1.7,S*.16,'#fff');
+    const im=fulls[ch];if(ok(im)){const ih=S*1.1,iw=ih*im.naturalWidth/im.naturalHeight;g.drawImage(im,q.right+S*.15,GY-ih,iw,ih)}
+    drawBubble(q.right+S*.3,GY-S*1.3);
+    const r=Math.min(W,H)*.045,by=H-r*1.1;
+    arrowBtn(q.lx-S*1.6,by,r,-1,isL());starBtn(q.lx,by,r*.9,isD());arrowBtn(q.lx+S*1.6,by,r,1,isR());
+  }
+};
+
+const GAMES=[Catch,Chimney,Race,Rhythm,Survivor,Puzzle];
+const G=()=>GAMES[gi];
+
+/* ---------- screens ---------- */
+function show(id){lock=anyHeld();document.querySelectorAll('.ov').forEach(o=>o.classList.toggle('on',o.id===id));$('tools').style.display=id==='oWait'?'flex':'none'}
+/* opening: one game at a time — its cover (img/cover_<game id>.png when that file exists, otherwise the game's own
+   canvas picture) beside its top-3 ranking. The games take turns every BOARD_SEC; the dots show which one this is. */
+const COVERS=GAMES.map(gm=>{const im=new Image();im.src='img/cover_'+gm.id+'.png';im.onload=()=>{if(mode==='wait')renderBoards()};return im});
+const BOARD_SEC=8;let boardPage=0,boardT=0;
+function renderBoards(slide){
+  // 3 cards per page: game name, cover on top, then 1位 (left) and 2位・3位 small (right)
+  const el=$('boards'),pages=Math.ceil(GAMES.length/PER_PAGE),pg=boardPage%pages;
+  el.innerHTML=GAMES.slice(pg*PER_PAGE,pg*PER_PAGE+PER_PAGE).map(gm=>{
+    const i=GAMES.indexOf(gm),cv=COVERS[i],L=sortRank(getRank(gm.id));
+    const icon=r=>gm.id==='rhythm'?`<span class="dif">${'★'.repeat((+r.c||0)+1)}</span>`:`<img src="${CH[r.c]?.img||''}" alt="">`;
+    const first=L[0]?`<div class="first"><span class="crown">👑</span>${icon(L[0])}<span class="who"><span class="nm">No.${esc(L[0].id)}</span><span class="s">${fmt(+L[0].s||0)}</span></span></div>`
+      :`<div class="first empty"><span class="crown">👑</span><span class="none">まだ いないよ</span></div>`;
+    const rest=L.length>1?`<ol class="rest">${L.slice(1,3).map((r,k)=>rowHTML(r,k+1,null,gm.id)).join('')}</ol>`:`<div class="rest"><span class="none">${L.length?'2いを めざそう！':'いちばんのりを めざそう！'}</span></div>`;
+    return `<div class="feat"><h3>${gm.name}</h3>${ok(cv)?`<img class="cover" src="${cv.src}" alt="">`:`<canvas class="cover" width="640" height="440" data-g="${i}"></canvas>`}<div class="bot">${first}${rest}</div></div>`}).join('');
+  el.querySelectorAll('canvas.cover').forEach(c=>{const x=c.getContext('2d');x.scale(2,2);GAMES[+c.dataset.g].thumb(x,320,220)});
+  $('bpage').innerHTML=Array.from({length:pages},(_,k)=>`<i class="${k===pg?'on':''}"></i>`).join('');
+  if(slide){el.classList.remove('slideL');void el.offsetWidth;el.classList.add('slideL')}
+}
+const PER_PAGE=3;let gpageNow=0;
+$('gcards').innerHTML=GAMES.map((gm,i)=>`<button class="card" data-g="${i}"><canvas width="320" height="220"></canvas><b>${gm.name}</b><span class="t">${gm.desc}</span></button>`).join('');
+// the cursor stops: the cards, then the もどる button next to けってい
+const stops=box=>[...$(box).querySelectorAll('.card'),$(box==='gcards'?'backG':'backC')];
+function drawThumbs(){$('gcards').querySelectorAll('canvas').forEach((c,i)=>{const x=c.getContext('2d');x.clearRect(0,0,320,220);GAMES[i].thumb(x,320,220)})}
+[...imgs,...Object.values(ART),...rides.filter(Boolean)].forEach(i=>i.addEventListener('load',drawThumbs));drawThumbs();
+function renderChars(){
+  const gm=G();
+  // the rhythm game picks a difficulty here instead of a character
+  if(gm.levels){
+    $('ccards').innerHTML=gm.levels.map((lv,i)=>`<button class="card${i===sel?' sel':''}" data-c="${i}"><div class="diffStars">${'★'.repeat(i+1)}${'☆'.repeat(2-i)}</div><b>${lv.name}</b><span class="t">${lv.desc}</span></button>`).join('');
+    $('ccards').querySelectorAll('.card').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();sel=+b.dataset.c;start(sel)}));
+    mark('ccards',sel);return;
+  }
+  $('ccards').innerHTML=CH.map((c,i)=>{
+    const t=gm.id==='catch'
+      ?`<span class="t"><em>いつも</em>：${c.tdesc}</span><span class="t"><em>ひっさつわざ</em>：${c.sp}<br>${c.sdesc}</span>`
+      :gm.id==='race'?`<span class="t"><em>ひっさつわざ</em>：${c.sp}<br>${c.race}</span>`
+      :gm.id==='survivor'?`<span class="t"><em>ひっさつわざ</em>：${c.sp}<br>${c.surv}</span>`
+      :gm.id==='puzzle'?`<span class="t"><em>ひっさつわざ</em>：${c.sp}<br>${c.puz}</span>`
+      :gm.noSp?'' // games without a special (ornament pop) show just the character
+      :`<span class="t"><em>ひっさつわざ</em>：${c.sp}<br>${c.chim}＋×2</span>`;
+    return `<button class="card${i===sel?' sel':''}" data-c="${i}"><img src="${fullSrc(c)}" alt=""><b>${c.name}</b>${t}</button>`}).join('');
+  $('ccards').querySelectorAll('.card').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();sel=+b.dataset.c;start(sel)}));
+  mark('ccards',sel);
+}
+function mark(box,i){
+  stops(box).forEach((c,k)=>c.classList.toggle('sel',k===i));
+  if(box!=='gcards')return;
+  // show only the page that holds the highlighted card (もどる keeps the current page); slide when the page changes
+  const pages=Math.ceil(GAMES.length/PER_PAGE),pg=i<GAMES.length?Math.floor(i/PER_PAGE):gpageNow,el=$('gcards');
+  if(pg!==gpageNow){el.classList.remove('slideL','slideR');void el.offsetWidth;el.classList.add(pg>gpageNow?'slideL':'slideR')}
+  gpageNow=pg;
+  el.querySelectorAll('.card').forEach((c,k)=>c.classList.toggle('off',Math.floor(k/PER_PAGE)!==pg));
+  $('gpage').innerHTML=(pg>0?'<span class="more">◀</span>':'')+Array.from({length:pages},(_,k)=>`<i class="${k===pg?'on':''}"></i>`).join('')+(pg<pages-1?'<span class="more">▶ つぎへ</span>':'');
+}
+function toWait(){mode='wait';myId=null;boardPage=0;boardT=0;renderBoards();show('oWait');playTitle()}
+function toGame(){audio();mode='gsel';autoT=AUTO_SEC;if(gsel>GAMES.length-1)gsel=0;mark('gcards',gsel);show('oGame');playTitle()}
+function toChar(){mode='csel';autoT=AUTO_SEC;gi=gsel;getMusic(GAMES[gsel].id);if(sel>2)sel=0;
+  $('oSel').querySelector('h2').textContent=G().selTitle||'だれと あそぶ？';renderChars();show('oSel');playTitle()}
+function start(i){
+  ch=i;score=0;combo=0;maxCombo=0;hits=0;left=G().sec;cnt=3;lastCnt=3;parts=[];texts=[];
+  p.frz=0;p.say='';p.sayT=0;p.sq=0;gauge=0;spT=0;fullT=0;cutT=0;startT=0;prizeShown=false;
+  G().init();mode='count';show('');stopMusic(false);
+  $('hud').style.display='flex';$('sp').style.display=G().noSp?'none':'grid';$('quitBtn').style.display='flex';updHud();updSp();sfx.beep(false);
+}
+let lastCnt=4;
+function quit(){
+  G().stop?.();spT=0;cutT=0;parts=[];texts=[];lastCnt=4;stopMusic(true);
+  $('hud').style.display='none';$('sp').style.display='none';$('quitBtn').style.display='none';
+  for(const k in keys)keys[k]=false;
+  toWait();
+}
+function finish(){
+  stopMusic(false);G().stop?.();
+  mode='end';endT=0;spT=0;$('hud').style.display='none';$('sp').style.display='none';$('quitBtn').style.display='none';sfx.end();
+  const gm=G(),no=load('xmas-no',0)+1;save('xmas-no',no);myId=no;
+  const L=getRank(gm.id);L.push({id:no,c:ch,s:score,t:Date.now()});save('xmas-rank-'+gm.id,L);
+  const S2=sortRank(L),place=S2.findIndex(r=>r.id===myId)+1;
+  $('rImg').src=fullSrc(CH[ch]);$('rGame').textContent=gm.name+'　No.'+no;
+  $('rScore').textContent=fmt(score)+'てん';
+  const prize=score>=prizeLine()||!!gm.prizeOk?.();prizeHold=prize;endIdle=prize?Infinity:END_IDLE;
+  $('rPrize').hidden=!prize;$('rBack').hidden=prize;$('rStaff').hidden=!prize;$('rImg').hidden=prize;
+  // the sticker picture: img/sticker.png if the staff added a real design, otherwise the player's character on a gold sticker
+  const st=$('rStick');st.parentNode.classList.toggle('photo',ok(STICKER));st.src=ok(STICKER)?STICKER.src:CH[ch].img;
+  $('rPlace').innerHTML=`<em>${place}</em> い！`;
+  $('rSub').textContent=`${S2.length}にん中　${gm.unit} ${hits}・さいだいコンボ ${maxCombo}`;
+  $('rTitle').textContent=gm.name+' ランキング';
+  renderRank($('rankEnd'),gm.id,myId,8);
+  if(gm.resultText)$('rSub').textContent=`${S2.length}にん中　`+gm.resultText();
+  setTimeout(()=>show('oEnd'),600);
+  setTimeout(()=>{if(mode==='end')playTitle()},2600);
+}
+function updHud(){
+  $('sc').textContent=fmt(score)+'てん';
+  const m=mult(),cb=$('combo');cb.textContent=`コンボ ${combo}`+(m>1?` ×${m}`:'');
+  cb.classList.toggle('hot',m>1);cb.classList.toggle('t2',combo>=15&&combo<25);cb.classList.toggle('t3',combo>=25);
+  $('tm').textContent=Math.max(0,Math.ceil(left));$('barI').style.width=Math.max(0,left/G().sec*100)+'%';
+}
+function updSp(){
+  const el=$('sp'),full=gauge>=G().gmax&&spT<=0;
+  el.classList.toggle('full',full);el.classList.toggle('on',spT>0);
+  $('spI').style.width=(spT>0?spT/SP_SEC:gauge/G().gmax)*100+'%';
+  $('spT').textContent=spT>0?CH[ch].sp+'！':full?(G().manual?'★ボタンで ひっさつわざ！':'ひっさつわざ いくよ！'):'ひっさつわざ';
+}
+function fire(){
+  if(mode!=='play'||gauge<G().gmax||spT>0)return;
+  gauge=0;fullT=0;spT=SP_SEC;cutT=1.1;G().fire?.();
+  [N.C5,N.E5,N.G5,N.C6,N.E6,N.G6].forEach((f,i)=>tone(f,.2,i*.06,'square',.08));
+  p.say=CH[ch].sp+'！';p.sayT=1.6;updSp();
+}
+
+/* ---------- main loop ---------- */
+function update(dt){
+  elapsed+=dt;
+  if(lock&&!anyHeld())lock=false;
+  for(const f of flakes){f.y+=f.v*dt;if(f.y>1){f.y=0;f.x=Math.random()}}
+  p.sq=Math.max(0,p.sq-dt*4);if(p.sayT>0)p.sayT-=dt;
+  if(mode==='wait'||mode==='gsel'||mode==='csel'||mode==='end'){
+    sleigh.x+=sleigh.dir*dt*.1;sleighEdge();
+  }
+  if(mode==='wait'){boardT+=dt;if(boardT>=BOARD_SEC){boardT=0;boardPage=(boardPage+1)%Math.ceil(GAMES.length/PER_PAGE);renderBoards(true)}}
+  // nobody touching the select screens for a while: back to the waiting screen
+  if(mode==='gsel'||mode==='csel'){
+    autoT-=dt;if(autoT<=0)toWait();
+    if(pend&&performance.now()-pend.at>PEND_MS){const d=pend.dir;pend=null;moveCursor(d)}
+    // (picking is done with the yellow ★ key; holding blue/red no longer picks, so a child holding a button can't pick by accident)
+  }else pend=null;
+  // (games are stopped by staff only: Esc key or the "やめる" button with the mouse)
+  if(mode==='end'){endT+=dt;if(endT>endIdle)toWait()}
+  // crossing the prize line during play: one big celebration
+  if(mode==='play'&&!prizeShown&&score>=prizeLine()){prizeShown=true;
+    texts.push({x:W/2,y:H*.45,txt:'スペシャルシール ゲット！',l:2.4,big:1,huge:1,col:'#ff4d6d'});comboFanfare(40);sfx.star();setTimeout(()=>sfx.star(),200)}
+  if(mode==='count'){
+    G().update(dt,false);
+    cnt-=dt;const c=Math.ceil(cnt);
+    if(c!==lastCnt&&c>0){lastCnt=c;sfx.beep(false)}
+    if(cnt<=0){mode='play';lastCnt=4;elapsed=0;startT=.9;sfx.beep(true);G().begin?.();if(!G().ownMusic&&!playMusic(G().id))setTimeout(jingle,250)}
+  }else if(mode==='play'&&cutT>0){
+    // the special-move name band is showing: everything waits, so it never gets in the way
+  }else if(mode==='play'){
+    // a game can pause the clock (the survivor's level-up choice): time, the special and its auto-fire all wait
+    const pz=G().paused?.();
+    if(!pz)left-=dt;
+    if(left<=0){left=0;updHud();finish()}
+    else{
+      if(Math.ceil(left)!==Math.ceil(left+dt))updHud();
+      G().update(dt,true);
+      if(pz){}
+      else if(spT>0){spT-=dt;if(spT<=0){spT=0;updSp()}else $('spI').style.width=spT/SP_SEC*100+'%'}
+      else if(!G().noSp&&gauge>=G().gmax){fullT+=dt;if(fullT>G().autoFire)fire()}
+    }
+  }
+  if(cutT>0)cutT-=dt;
+  if(startT>0)startT-=dt;
+  for(const q of parts){q.x+=q.vx*dt;q.y+=q.vy*dt;q.vy+=600*dt;q.l-=dt}
+  parts=parts.filter(q=>q.l>0);
+  for(const t of texts){t.y-=60*dt;t.l-=dt}
+  texts=texts.filter(t=>t.l>0);
+}
+function draw(){
+  if(!bg)return;
+  g.drawImage(bg,0,0,W,H);
+  g.fillStyle='#fff';g.globalAlpha=.75;
+  for(const f of flakes){g.beginPath();g.arc(f.x*W+Math.sin(elapsed+f.w)*12,f.y*H,f.r,0,7);g.fill()}
+  g.globalAlpha=1;
+  if(mode==='count'||mode==='play'){G().draw();drawComboFx()}
+  else drawSleigh(g,sleigh.x*W,H*.2,Math.min(W,H)*.09,sleigh.dir);
+  for(const q of parts){g.globalAlpha=Math.max(0,q.l/.8);g.fillStyle=q.c;g.beginPath();g.arc(q.x,q.y,q.r,0,7);g.fill()}
+  g.globalAlpha=1;g.textAlign='center';g.textBaseline='middle';
+  for(const t of texts){g.globalAlpha=Math.min(1,t.l*2);outlined(t.txt,t.x,t.y,S*(t.huge?.5:t.big?.32:.26),t.col||(t.big?'#f6c445':'#fff'),t.col?'#fff':undefined)}
+  g.globalAlpha=1;
+  if(cutT>0){
+    const c=CH[ch],k=Math.min(1,(1.1-cutT)*5),out=Math.max(0,1-cutT*4),bh=Math.min(H*.32,W*.22),by=H*.42,off=(1-k)*W-out*W;
+    g.globalAlpha=1-out*.5;
+    g.fillStyle=c.col;g.fillRect(off,by-bh/2,W,bh);
+    g.fillStyle='#fff';g.fillRect(off,by-bh/2,W,6);g.fillRect(off,by+bh/2-6,W,6);
+    const im=imgs[ch];if(im.complete&&im.naturalWidth)g.drawImage(im,off+W*.08,by-bh*.6,bh*1.2,bh*1.2);
+    g.textAlign='left';outlined(c.sp+'！',off+W*.08+bh*1.3,by,Math.min(bh*.32,W*.055),'#fff','#3a2418');g.textAlign='center';
+    // high-score tip right under the band
+    const tip=TIPS[ch][G().id];
+    if(tip){g.font=`${Math.round(S*.26)}px "Mochiy Pop One",sans-serif`;const ts=Math.min(S*.26,S*.26*W*.9/g.measureText(tip).width);
+      outlined(tip,W/2+off,by+bh/2+ts*1.1,ts,'#ffe14d','#3a2418')}
+    g.globalAlpha=1;
+  }else if(spT>0&&mode==='play'&&TIPS[ch][G().id]){
+    // while the special lasts, keep the tip as a small line under the gauge
+    const tip=TIPS[ch][G().id];g.font=`${Math.round(S*.15)}px "Mochiy Pop One",sans-serif`;
+    outlined(tip,W/2,Math.max(150,H*.18),Math.min(S*.15,S*.15*W*.8/g.measureText(tip).width),'#ffe14d','#3a2418');
+  }
+  if(mode==='count'){
+    const c=Math.ceil(cnt),f=cnt-Math.floor(cnt);
+    // one dark panel behind the picture demo and every hint line, so they read clearly over any game scene
+    const pw=Math.min(W*.9,S*7.6),pt=H*.5-S*.62*1.35,pb=H*.87;
+    g.fillStyle='rgba(5,12,32,.86)';rrect(g,W/2-pw/2,pt,pw,pb-pt,S*.22);g.fill();
+    g.strokeStyle='rgba(255,255,255,.35)';g.lineWidth=3;rrect(g,W/2-pw/2,pt,pw,pb-pt,S*.22);g.stroke();
+    drawDemo(G().id,3-cnt);
+    outlined(c,W/2,H*.245,Math.min(W,H)*(.15+f*.04),'#fff');
+    // shrink each line so it always fits inside the panel
+    const fit=(t,s)=>{g.font=`${Math.round(s)}px "Mochiy Pop One",sans-serif`;return Math.min(s,s*(pw-S*.4)/g.measureText(t).width)},m=Math.min(W,H);
+    outlined(G().hint,W/2,H*.68,fit(G().hint,m*.04),'#fff');
+    if(!G().noSp)outlined('ゲージが たまると ひっさつわざ！',W/2,H*.75,fit('ゲージが たまると ひっさつわざ！',m*.032),'#f6c445');
+    if(G().hint2)outlined(G().hint2,W/2,H*.82,fit(G().hint2,m*.034),'#fff');
+  }
+  if(startT>0&&mode==='play'){
+    const k=.9-startT,pop=Math.min(1,k*6),fade=Math.min(1,startT*4);
+    g.globalAlpha=fade;outlined('スタート！',W/2,H*.42,Math.min(W,H)*.2*(.6+.4*pop),'#f6c445');g.globalAlpha=1;
+  }
+}
+/* countdown: a tiny picture demo of the controls, for children who can't read the hint yet.
+   Loops every 1.6 s just above the hint lines. */
+function drawDemo(id,t){
+  const cx=W/2,cy=H*.5,r=Math.min(W,H)*.04,k=(t%1.6)/1.6,u=S*.62;
+  if(id==='catch'){
+    // blue = move left, red = move right
+    const leftNow=k<.5,ph=(k%.5)/.5,off=(leftNow?-1:1)*u*.7*Math.sin(ph*Math.PI);
+    arrowBtn(cx-u*1.9,cy,r,-1,leftNow);arrowBtn(cx+u*1.9,cy,r,1,!leftNow);
+    const im=fulls[ch];if(ok(im)){const h=u*1.1,w=h*im.naturalWidth/im.naturalHeight;g.drawImage(im,cx+off-w/2,cy-h*.6,w,h)}
+    g.fillStyle='rgba(255,255,255,.8)';
+    for(const d of[-1,1]){const ax=cx+d*u*1.15;g.beginPath();g.moveTo(ax+d*u*.18,cy);g.lineTo(ax-d*u*.06,cy-u*.13);g.lineTo(ax-d*u*.06,cy+u*.13);g.fill()}
+  }else if(id==='chimney'){
+    // press -> a present drops into the chimney -> star
+    const press=k<.15,bx=cx-u*1.9;arrowBtn(bx,cy,r,1,press,'down');
+    const sx=cx-u*.3,top=cy+u*.15;
+    g.fillStyle='#a2523a';g.fillRect(cx+u*.15,top,u*.5,u*.45);g.fillStyle='#c96a4e';g.fillRect(cx+u*.1,top-6,u*.6,12);
+    if(k>.15&&k<.75){const q=(k-.15)/.6;drawItem(g,'present',sx+(cx+u*.4-sx)*q,cy-u*.7+(top-(cy-u*.7))*q*q,u*.32,0,(Math.floor(t/1.6))%5)}
+    if(k>=.75)star(g,cx+u*.4,top-u*.3,u*.2*(1+Math.sin((k-.75)*20)*.15),'#f6c445');
+    drawSleigh(g,sx-u*.2,cy-u*.75,u*.55,1,imgs[ch]);
+  }else if(id==='puzzle'){
+    // aim swings left then right (blue / red light up), then ★ lights and the ornament flies into its matching pair
+    const swing=k<.5?-1:1,ang=-Math.PI/2+Math.sin(Math.min(1,k/.5)*Math.PI)*.35*(k<.5?-1:1)*0+(k<.25?-.3:k<.5?.3:.0),lx=cx,ly=cy+u*.6,rr=u*.2;
+    for(let j=0;j<5;j++)drawOrnament(g,cx-u*.8+j*rr*2.1,cy-u*.8,rr,j===2?0:(j+1)%4);
+    const flying=k>.6;arrowBtn(cx-u*1.9,cy+u*.5,r,-1,k<.25);arrowBtn(cx+u*1.9,cy+u*.5,r,1,k>=.25&&k<.5);starBtn(cx,cy+u*1.05,r*.85,k>=.55&&k<.65);
+    if(flying){const q=Math.min(1,(k-.6)/.3);drawOrnament(g,lx,ly-(ly-(cy-u*.8+rr*1.8))*q,rr,0)}else drawOrnament(g,lx,ly,rr,0);
+    if(k>.9){star(g,cx-u*.8+2*rr*2.1,cy-u*.8,u*.25,'#f6c445')}
+    g.save();g.translate(lx,ly);g.rotate(ang+Math.PI/2);g.fillStyle='#f6c445';g.beginPath();g.moveTo(0,-rr*2.4);g.lineTo(-rr*.5,-rr*1.4);g.lineTo(rr*.5,-rr*1.4);g.fill();g.restore();
+  }else if(id==='survivor'){
+    // blue/red move the player left and right while snowballs fly up at a snowman by themselves
+    const leftNow=k<.5,ph=(k%.5)/.5,off=(leftNow?-1:1)*u*.7*Math.sin(ph*Math.PI),px=cx+off,py=cy+u*.55;
+    arrowBtn(cx-u*1.9,cy+u*.3,r,-1,leftNow);arrowBtn(cx+u*1.9,cy+u*.3,r,1,!leftNow);
+    drawObstacle(g,'snowman',cx,cy-u*.35,u*.6);
+    g.fillStyle='#fff';for(let j=0;j<3;j++){const q=((t*2+j/3)%1);g.beginPath();g.arc(px+(cx-px)*q,py-u*.4-(py-u*.4-(cy-u*.6))*q,u*.06,0,7);g.fill()}
+    const im=fulls[ch];if(ok(im)){const h=u*.9,w=h*im.naturalWidth/im.naturalHeight;g.drawImage(im,px-w/2,py-h*.7,w,h)}
+  }else if(id==='rhythm'){
+    // a present falls into one lane after another; that lane's button lights up just as it lands
+    const ln=Math.floor(t/1.6)%3,xs=[cx-u*1.2,cx,cx+u*1.2],hy=cy+u*.35,landed=k>.62&&k<.8;
+    for(let i=0;i<3;i++){g.fillStyle=RHY_LANE_COL[i][1];g.beginPath();g.ellipse(xs[i],hy+u*.1,u*.32,u*.07,0,0,7);g.fill()}
+    if(k<.7)drawItem(g,'present',xs[ln],cy-u*.9+(hy-(cy-u*.9))*(k/.7),u*.38,0,ln);else star(g,xs[ln],hy-u*.25,u*.2,'#f6c445');
+    const by=cy+u*.75;
+    for(let i=0;i<3;i++){const on=landed&&i===ln;if(i===1)starBtn(xs[i],by,r,on);else arrowBtn(xs[i],by,r,i===0?-1:1,on,'down')}
+  }else{
+    // press -> the sleigh jumps over the snowman
+    const press=k<.15,bx=cx-u*1.9;arrowBtn(bx,cy,r,1,press,'up');
+    const base=cy+u*.5,ox=cx+u*1.2-u*2.4*k,jh=k>.08&&k<.72?Math.sin(Math.PI*(k-.08)/.64)*u*.9:0;
+    g.fillStyle='rgba(255,255,255,.25)';g.fillRect(cx-u*1.3,base,u*2.8,4);
+    drawObstacle(g,'snowman',ox,base,u*.8);
+    drawSleigh(g,cx-u*.3,base-u*.28-jh,u*.6,1,imgs[ch],true);
+  }
+}
+function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;pollPads();update(dt);draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+
+/* ---------- input ---------- */
+let custom=load('xmas-keys',null),learn=null,pend=null;
+const PEND_MS=150; // a second button within this time counts as "both together"
+// after a screen change, ignore buttons until every button has been let go
+let lock=false;
+function anyHeld(){for(const c in keys)if(keys[c])return true;return false}
+function moveCursor(dir){
+  const box=mode==='gsel'?'gcards':'ccards';
+  const n=stops(box).length;
+  if(mode==='gsel'){gsel=(gsel+dir+n)%n;mark(box,gsel)}else{sel=(sel+dir+n)%n;mark(box,sel)}
+  sfx.move();
+}
+function decide(){
+  sfx.beep(true);
+  if(mode==='gsel')gsel===GAMES.length?(gsel=0,toWait()):toChar();
+  else if(mode==='csel')sel===3?(sel=0,toGame()):start(sel);
+}
+// keyboard keys plus gamepad inputs (see pollPads: "PadB<n>" = gamepad button n, "PadLeft"/"PadRight" = stick or d-pad)
+// The event's 3-key micro keyboard sends a (left, blue) / b (middle, yellow ★) / c (right, red), so those work without any setup.
+const LC=['ArrowLeft','KeyA','PadB0','PadB14','PadLeft'],RC=['ArrowRight','KeyC','KeyD','PadB1','PadB15','PadRight'],SC=['Enter','NumpadEnter','Space','KeyB'];
+// a button registered in "ボタンせってい" always wins over the defaults (so a pad's button 0 can be set as red, etc.)
+const mine=c=>custom&&(c===custom.L||c===custom.R||c===custom.D);
+const codeL=c=>mine(c)?c===custom.L:LC.includes(c);
+const codeR=c=>mine(c)?c===custom.R:RC.includes(c);
+// the 3rd key (yellow ★): start / pick / back, and the special move in the catch game. Enter and Space also work.
+const codeD=c=>mine(c)?c===custom.D:SC.includes(c);
+/* ---------- gamepad: many USB arcade-button kits show up as a game controller, not a keyboard ----------
+   Each frame, changes in pad buttons are turned into the same keydown/keyup events the keyboard sends,
+   so every screen (and the button-setup screen) works with them unchanged. */
+const padPrev={};
+function pollPads(){
+  let pads;try{pads=navigator.getGamepads?navigator.getGamepads():[]}catch(e){return}
+  const now={};
+  for(const pd of pads){
+    if(!pd)continue;
+    pd.buttons.forEach((b,i)=>{if(b.pressed)now['PadB'+i]=1});
+    const ax=pd.axes[0]||0;if(ax<-.5)now.PadLeft=1;if(ax>.5)now.PadRight=1;
+  }
+  for(const c of new Set([...Object.keys(now),...Object.keys(padPrev)])){
+    if(!!now[c]===!!padPrev[c])continue;
+    if(now[c])padPrev[c]=1;else delete padPrev[c];
+    dispatchEvent(new KeyboardEvent(now[c]?'keydown':'keyup',{code:c,key:c}));
+  }
+}
+function isL(){for(const c in keys)if(keys[c]&&codeL(c))return true;return false}
+function isR(){for(const c in keys)if(keys[c]&&codeR(c))return true;return false}
+function isD(){for(const c in keys)if(keys[c]&&codeD(c))return true;return false}
+const keyCode=e=>e.code||e.key;
+addEventListener('keydown',e=>{
+  const k=keyCode(e);
+  if(learn){
+    e.preventDefault();
+    if(e.key==='Escape'){learn=null;toWait();return}
+    // three steps: blue (left) -> red (right) -> yellow ★ (けってい); each must be a different key
+    const used=[learn.L,learn.R].filter(Boolean);
+    if(used.includes(k)){$('keyMsg').textContent='さっきと おなじ ボタンです。べつの ボタンを おしてください';return}
+    if(learn.step===0){learn.L=k;learn.step=1;$('keyMsg').textContent='つぎに あかい ボタン（みぎ）を おしてください'}
+    else if(learn.step===1){learn.R=k;learn.step=2;$('keyMsg').textContent='さいごに ★の きいろい ボタン（けってい）を おしてください'}
+    else{custom={L:learn.L,R:learn.R,D:k};save('xmas-keys',custom);learn=null;$('keyMsg').textContent='せっていしました！';setTimeout(toWait,1200)}
+    return;
+  }
+  if(e.key==='Escape'){mode==='play'||mode==='count'?quit():toWait();return}
+  if(mode==='bgm')return;
+  // browsers only allow sound after a first key or click: start the title music then
+  if(!e.repeat){audio();playTitle()}
+  const L=codeL(k),R=codeR(k),St=codeD(k)&&!L&&!R;
+  if(L||R||St)e.preventDefault();
+  // a real new press is anything that is not the keyboard's auto-repeat,
+  // so a lost keyup can never leave a button "stuck"
+  const fresh=!e.repeat;keys[k]=true;
+  if(!fresh)return;
+  if(lock&&mode!=='play'&&mode!=='count')return;
+  if(mode==='wait'&&St){toGame();return}
+  if(mode==='gsel'||mode==='csel'){
+    autoT=AUTO_SEC;
+    // blue/red move the cursor; holding one (see update), pressing both together, or Enter decides.
+    // A single press waits a moment so a slightly-off "both" press is not taken as a move.
+    if(pend&&performance.now()-pend.at>PEND_MS){const d=pend.dir;pend=null;moveCursor(d)}
+    if(St||(pend&&(L&&pend.dir>0||R&&pend.dir<0))||((L&&isR())||(R&&isL()))){pend=null;decide();return}
+    if(L||R)pend={dir:R?1:-1,at:performance.now()};
+    return;
+  }
+  if(mode==='play'){
+    if(L||R)G().press?.(L?-1:1);
+    else if(St&&!G().manual)G().press?.(0);
+    if(G().manual&&(St||((L||R)&&isL()&&isR())))fire();
+  }
+  if(mode==='end'&&(L||R||St)&&endT>2.5&&!prizeHold)toWait();
+});
+addEventListener('keyup',e=>{keys[keyCode(e)]=false;if(!anyHeld())lock=false});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
+$('oWait').addEventListener('click',e=>{if(!e.target.closest('#tools'))toGame()});
+addEventListener('pointerdown',()=>{audio();playTitle()});
+/* ---------- BGM settings (staff) ---------- */
+function renderBgm(){
+  $('bgmList').innerHTML=SLOTS.map(([id,label])=>`<div class="bgmRow" data-id="${id}"><b>${label}</b><span class="st">…</span>
+    <label>えらぶ<input type="file" accept="audio/*"></label><button data-act="try">▶ ためす</button><button data-act="del">けす</button></div>`).join('');
+  $('bgmList').querySelectorAll('.bgmRow').forEach(row=>{
+    const id=row.dataset.id,st=row.querySelector('.st');
+    const del=row.querySelector('[data-act=del]');
+    const refresh=async()=>{
+      del.disabled=!userTrack[id]; // only a picked file can be removed; folder files stay
+      if(userTrack[id]){st.textContent='とうろくずみ：'+userTrack[id].name;st.classList.add('ok');return}
+      st.classList.remove('ok');st.textContent='しらべています…';
+      st.textContent=await checkFolder(id)?'フォルダの '+MUSIC[id]:'なし（'+(id==='title'?'むおん':'みじかい ジングル')+'）';
+      if(folderOk[id])st.classList.add('ok');
+    };
+    refresh();
+    row.querySelector('input').addEventListener('change',async e=>{
+      const f=e.target.files[0];if(!f)return;
+      const rec={name:f.name,blob:f};setUserTrack(id,rec);refresh();bgmButtons();
+      if(!await saveUserTrack(id,rec))st.textContent+='（このブラウザに ほぞん できませんでした。ひらいている あいだだけ ながれます）';
+    });
+    // the try button turns into a stop button while its track plays
+    row.querySelector('[data-act=try]').addEventListener('click',()=>{
+      if(musicId===id){stopMusic(true);bgmButtons();return}
+      if(muted){st.textContent='おとが オフに なっています（したの「おと」ボタンで オンに）';st.classList.remove('ok');return}
+      audio();if(!playMusic(id,true))st.textContent='きょくが ありません';
+      bgmButtons();
+    });
+    del.addEventListener('click',async()=>{setUserTrack(id,null);await saveUserTrack(id,null);refresh();bgmButtons()});
+  });
+}
+function bgmButtons(){
+  $('bgmList').querySelectorAll('.bgmRow').forEach(r=>{
+    const on=musicId===r.dataset.id,b=r.querySelector('[data-act=try]');
+    b.textContent=on?'■ とめる':'▶ ためす';b.classList.toggle('on',on);
+  });
+}
+$('bgmBtn').addEventListener('click',e=>{e.stopPropagation();audio();stopMusic(true);mode='bgm';renderBgm();show('oBgm')});
+$('bgmClose').addEventListener('click',e=>{e.stopPropagation();stopMusic(true);toWait()});
+$('gcards').querySelectorAll('.card').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();gsel=+b.dataset.g;toChar()}));
+$('backG').addEventListener('click',e=>{e.stopPropagation();gsel=0;toWait()});
+$('backC').addEventListener('click',e=>{e.stopPropagation();sel=0;toGame()});
+$('quitBtn').addEventListener('click',e=>{e.stopPropagation();if(mode==='play'||mode==='count')quit()});
+$('oEnd').addEventListener('click',()=>{if(endT>1)toWait()});
+$('keys').addEventListener('click',e=>{e.stopPropagation();learn={step:0};$('keyMsg').textContent='あおい ボタン（ひだり）を おしてください';show('oKey')});
+$('snd').addEventListener('click',e=>{e.stopPropagation();muted=!muted;audio();sndLabel();save('xmas-mute',muted);if(muted)stopMusic(true);else playTitle()});
+$('fs').addEventListener('click',e=>{e.stopPropagation();try{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{})}catch(x){}});
+let clrArm=0;
+$('clr').addEventListener('click',e=>{
+  e.stopPropagation();
+  if(Date.now()-clrArm<4000){for(const gm of GAMES)save('xmas-rank-'+gm.id,[]);save('xmas-no',0);renderBoards();$('clr').textContent='けしました';clrArm=0}
+  else{clrArm=Date.now();$('clr').textContent='もういちど おすと けします'}
+  setTimeout(()=>{$('clr').textContent='ランキングをけす'},4000);
+});
+loadUserTracks().then(()=>{if(mode==='wait')playTitle()});
+toWait();
+}
+</script>
+</body>
+</html>
