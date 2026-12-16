@@ -1052,8 +1052,8 @@ const Race={
   obs:[],its:[],h:0,vy:0,air:false,buf:0,dist:0,gapO:0,gapI:0,hurt:0,stun:0,cleared:0,got:0,
   px:()=>W*.24,
   JH:()=>S*1.8, JT:1.15,
-  speed(){const c=CH[ch],prog=1-left/this.sec;return S*(2.2+prog*1.3)},
-  init(){this.obs=[];this.its=[];this.h=0;this.vy=0;this.air=false;this.buf=0;this.dist=0;this.gapO=W*.55;this.gapI=W*.3;this.hurt=0;this.stun=0;this.cleared=0;this.got=0;this.bossT=8+Math.random()*4},
+  speed(){const c=CH[ch],prog=1-left/this.sec;return S*(2.2+prog*1.3)*(spOn()&&c.chop?1.5:1)},
+  init(){this.chopFx=0;this.obs=[];this.its=[];this.h=0;this.vy=0;this.air=false;this.buf=0;this.dist=0;this.gapO=W*.55;this.gapI=W*.3;this.hurt=0;this.stun=0;this.cleared=0;this.got=0;this.bossT=8+Math.random()*4},
   press(){
     if(mode!=='play'||this.stun>0)return;
     if(this.air){this.buf=.15;return} // pressed just before landing: jump as soon as we touch down
@@ -1079,7 +1079,9 @@ const Race={
     const c=CH[ch],on=spOn(),v=this.speed(),px=this.px(),g8=8*this.JH()/(this.JT*this.JT);
     // tumbled: everything stands still for a moment (the clock keeps running)
     let dx=v*dt;if(this.stun>0){this.stun-=dt;dx=0}
-    this.dist+=dx;if(this.hurt>0)this.hurt-=dt;
+    this.dist+=dx;if(this.hurt>0)this.hurt-=dt;if(this.chopFx>0)this.chopFx-=dt;
+    // karate dash: a trail of rainbow sparkles streams out behind the sleigh
+    if(on&&c.chop&&Math.random()<dt*45)parts.push({x:px-S*.4,y:GY-this.h-S*(.15+Math.random()*.5),vx:-250-Math.random()*250,vy:(Math.random()-.5)*80,l:.55,c:`hsl(${(elapsed*400+Math.random()*90)%360},95%,65%)`,r:4+Math.random()*5});
     // jump physics
     if(on&&c.magnet){ // hurricane: the sleigh flies high and floats over everything
       this.air=true;this.vy=0;this.buf=0;
@@ -1106,8 +1108,9 @@ const Race={
         if(Math.random()<dt*25)parts.push({x:o.x+S*.5,y:GY-S*.05,vx:120+Math.random()*120,vy:-60-Math.random()*90,l:.45,c:'#e6f1ff',r:4+Math.random()*4})}
       if(o.done)continue;
       // karate chop: obstacles in front get smashed
-      if(on&&c.chop&&o.x-px<S*1.3&&o.t==='director'){o.done=1;o.gone=1;this.cleared++;award(300,o.x,GY-o.h,'おいはらった！',c.x2);pinkBurst(o.x,GY-o.h/2);continue}
-      if(on&&c.chop&&o.x-px<S*1.3){o.done=1;this.cleared++;award(100,o.x,GY-o.h,'バキッ！',c.x2);tone(180,.2,0,'sawtooth',.1);burst(o.x,GY-o.h/2,14,true);o.gone=1;
+      if(on&&c.chop&&o.x-px<S*1.3&&o.t==='director'){o.done=1;o.gone=1;this.cleared++;this.chopFx=.3;award(300,o.x,GY-o.h,'おいはらった！',c.x2);pinkBurst(o.x,GY-o.h/2);continue}
+      if(on&&c.chop&&o.x-px<S*1.3){o.done=1;this.cleared++;this.chopFx=.3;award(100,o.x,GY-o.h,'バキッ！',c.x2);tone(180,.2,0,'sawtooth',.1);tone(90,.25,0,'square',.08);burst(o.x,GY-o.h/2,24,true);o.gone=1;
+        for(let i=0;i<10;i++)parts.push({x:o.x,y:GY-o.h/2,vx:150+Math.random()*450,vy:-150-Math.random()*400,l:.8,c:o.t==='tree'?'#1f9a5a':o.t==='ice'?'#bfe8ff':'#ffffff',r:6+Math.random()*6});
         this.its.push({x:o.x,h:S*.45,t:'bell',done:0}); // a bell pops out of the broken obstacle
         continue}
       const ox0=o.x-o.w*.35,ox1=o.x+o.w*.35;
@@ -1150,26 +1153,41 @@ const Race={
     g.fillStyle='rgba(160,190,230,.6)';const step=S*1.1,off=this.dist%step;
     for(let x=-off;x<W+step;x+=step){g.beginPath();g.ellipse(x,GY+H*.03,S*.16,S*.035,0,0,7);g.fill()}
     // jump cue on the next obstacle
-    const n=this.next(),tt=n?(n.x-px)/(v+(n.ex||0)):9,cue=n&&!n.gift&&!this.air&&this.stun<=0&&tt>.34&&tt<.82&&mode==='play';
+    const n=this.next(),tt=n?(n.x-px)/(v+(n.ex||0)):9,cue=n&&!n.gift&&!(on&&CH[ch].chop)&&!this.air&&this.stun<=0&&tt>.34&&tt<.82&&mode==='play';
     for(const o of this.obs){if(o.gone)continue;
       if(o===n&&cue){g.fillStyle='rgba(246,196,69,.45)';g.beginPath();g.ellipse(o.x,GY-o.h/2,o.w*.8,o.h*.75,0,0,7);g.fill()}
       if(o.gift)drawItem(g,'present',o.x,GY-S*.32,S*.62,0,o.col??(o.col=Math.floor(Math.random()*5)));
       else if(o.t==='director')drawDirector(g,o.x,GY-o.vh/2+S*.04-Math.abs(Math.sin(elapsed*14))*S*.06,S*1.5,-1); // running along the ground toward the player
       else drawObstacle(g,o.t,o.x,GY,S)}
     for(const it of this.its)drawItem(g,it.t,it.x,GY-it.h,S*.42,0,it.col??(it.col=Math.floor(Math.random()*5))); // each present gets its own wrapping colour
-    if(n&&!n.gift&&mode==='play'){g.textAlign='center';g.textBaseline='middle';
+    if(n&&!n.gift&&mode==='play'&&!(on&&CH[ch].chop)){g.textAlign='center';g.textBaseline='middle';
       const top=GY-(n.vh||n.h);
       if(cue)outlined('いまだ！',n.x,top-S*.45,S*.3,'#f6c445');
       else if(tt<1.6&&!this.air&&this.stun<=0)outlined('！',n.x,top-S*.4,S*.26,'#fff')}
     // shadow, then the sleigh
     g.fillStyle='rgba(20,40,80,.25)';const sw=S*.5*Math.max(.4,1-this.h/(S*2.2));g.beginPath();g.ellipse(px,GY,sw,S*.06,0,0,7);g.fill();
-    if(on){g.fillStyle='rgba(246,196,69,.3)';g.beginPath();g.arc(px,GY-this.h-S*.4,S*.75,0,7);g.fill()}
+    const dash=on&&CH[ch].chop&&this.stun<=0,sy=GY-this.h-S*.4;
+    if(dash){
+      // speed lines streaking across the screen
+      g.strokeStyle='rgba(255,255,255,.55)';g.lineCap='round';
+      for(let i=0;i<14;i++){const yy=H*(.12+((i*.137)%1)*.7),len=S*(1+(i%3)*.6),xx=W-((elapsed*W*2.2+i*W*.37)%(W+len*2));g.lineWidth=2+(i%3)*2;g.beginPath();g.moveTo(xx,yy);g.lineTo(xx+len,yy);g.stroke()}
+      // pulsing rainbow aura
+      const hue=(elapsed*360)%360,pr=S*(.95+Math.sin(elapsed*18)*.1),gr=g.createRadialGradient(px,sy,S*.2,px,sy,pr);
+      gr.addColorStop(0,`hsla(${hue},100%,75%,.7)`);gr.addColorStop(.6,`hsla(${(hue+120)%360},100%,60%,.35)`);gr.addColorStop(1,`hsla(${(hue+240)%360},100%,60%,0)`);
+      g.fillStyle=gr;g.beginPath();g.arc(px,sy,pr,0,7);g.fill();
+      g.strokeStyle=`hsl(${hue},100%,70%)`;g.lineWidth=5;g.beginPath();g.arc(px,sy,pr*.85,0,7);g.stroke();
+    }else if(on){g.fillStyle='rgba(246,196,69,.3)';g.beginPath();g.arc(px,sy,S*.75,0,7);g.fill()}
     if(this.stun>0){
       // tipped over, with dizzy stars
       g.save();g.translate(px,GY-S*.31);g.rotate(-.35+Math.sin(elapsed*18)*.08);drawSleigh(g,0,0,S*.9,1,imgs[ch],true);g.restore();
       for(let i=0;i<3;i++){const a=elapsed*6+i*2.1;star(g,px+Math.cos(a)*S*.4,GY-S*1.25+Math.sin(a)*S*.12,S*.08,'#f6c445')}
-    }else if(!(this.hurt>0&&Math.sin(elapsed*30)>0))drawSleigh(g,px,GY-this.h-S*.31,S*.9,1,imgs[ch],true);
-    drawBubble(px+S*.45,GY-this.h-S*1.2);
+    }else if(dash){g.save();g.shadowColor=`hsl(${(elapsed*360)%360},100%,65%)`;g.shadowBlur=35;drawSleigh(g,px,GY-this.h-S*.31,S*.9,1,imgs[ch],true);g.restore()}
+    else if(!(this.hurt>0&&Math.sin(elapsed*30)>0))drawSleigh(g,px,GY-this.h-S*.31,S*.9,1,imgs[ch],true);
+    if(dash){
+      // karate-chop slash in front when something gets smashed
+      if(this.chopFx>0){g.save();g.globalAlpha=Math.min(1,this.chopFx/.3);g.strokeStyle='#fff';g.lineWidth=14;g.lineCap='round';g.beginPath();g.arc(px+S*.5,sy,S*.8,-1.1,1.1);g.stroke();g.strokeStyle='#ffe14d';g.lineWidth=6;g.stroke();g.restore()}
+      g.textAlign='center';g.textBaseline='middle';outlined('むてき！',px,GY-this.h-S*1.45+Math.sin(elapsed*10)*S*.06,S*.3,`hsl(${(elapsed*360)%360},100%,70%)`,'#3a2418');
+    }else drawBubble(px+S*.45,GY-this.h-S*1.2);
   }
 };
 
