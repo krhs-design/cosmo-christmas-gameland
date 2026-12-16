@@ -306,7 +306,7 @@ const AUTO_SEC=60, END_IDLE=20, SP_SEC=6;
 // lines chosen by the organiser so the sticker stays rare (an auto-play bot playing near-perfectly averaged about 20,000 per game)
 // rhythm: one line per difficulty (かんたん/ふつう/むずかしい), about 65% of a perfect run
 // rhythm かんたん has no score line: the sticker is for catching every present ぴったり (see Rhythm.prizeOk)
-const PRIZE={catch:28000,chimney:40000,race:25000,rhythm:[Infinity,16500,32000],survivor:40000,puzzle:15000,tree:6000};
+const PRIZE={catch:28000,chimney:40000,race:25000,rhythm:[Infinity,16500,32000],survivor:40000,puzzle:15000,tree:10000};
 const prizeLine=()=>{const p=PRIZE[G().id];return Array.isArray(p)?p[ch]:p};
 let prizeShown=false,endIdle=END_IDLE,prizeHold=false;
 // optional real sticker design (img/sticker.png); if the file isn't there the character sticker is drawn instead
