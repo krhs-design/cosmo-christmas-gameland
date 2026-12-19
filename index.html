@@ -238,6 +238,7 @@ button:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
 #pcards .pps{display:flex;justify-content:center;gap:12%;margin-top:6px}
 #pcards .pp{font:clamp(18px,2.4vw,32px)/1 "Mochiy Pop One",sans-serif;color:#fff;padding:6px 18px;border-radius:999px;border:3px solid #fff}
 #pcards b{font-size:clamp(24px,3.4vw,46px)}
+#pv{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:50;display:none}
 </style>
 </head>
 <body>
@@ -308,6 +309,8 @@ button:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
     <button id="bgmClose">とじる</button>
   </section>
 
+  <!-- the PV: plays by itself after 60 s on the waiting screen; any button stops it -->
+  <video id="pv" src="pv.mp4" playsinline preload="auto"></video>
   <div id="tools"><button id="bgmBtn">BGMせってい</button><button id="keys">ボタンせってい</button><button id="keys2">2Pボタンせってい</button><button id="snd">おと：オン</button><button id="fs">ぜんがめん</button><button id="clr">ランキングをけす</button></div>
 </div>
 
@@ -452,7 +455,7 @@ function playMusic(id,quiet){
 }
 // title music on the waiting / select / result screens; keeps playing across those screens
 function playTitle(){
-  if(muted||mode==='play'||mode==='count'||mode==='bgm')return;
+  if(muted||pvOn||mode==='play'||mode==='count'||mode==='bgm')return;
   if(musicId==='title'&&music&&!music.paused)return;
   playMusic('title',true);
 }
@@ -2156,7 +2159,16 @@ function mark(box,i){
   el.querySelectorAll('.card').forEach((c,k)=>c.classList.toggle('off',Math.floor(k/PER_PAGE)!==pg));
   $('gpage').innerHTML=(pg>0?'<span class="more">◀</span>':'')+Array.from({length:pages},(_,k)=>`<i class="${k===pg?'on':''}"></i>`).join('')+(pg<pages-1?'<span class="more">▶ つぎへ</span>':'');
 }
-function toWait(){mode='wait';myId=null;boardPage=0;boardT=0;renderBoards();show('oWait');playTitle()}
+/* ---------- PV on the waiting screen: after PV_IDLE seconds with nobody touching anything it plays once,
+   full screen (with its own music, or silent when the sound is off); any button or click stops it and the press is used up.
+   If pv.mp4 isn't there the waiting screen just stays as it is. */
+const PV_IDLE=60,pvEl=$('pv');let pvOn=false,pvIdle=0,pvBroken=false;
+pvEl.addEventListener('error',()=>{pvBroken=true;if(pvOn)stopPV()});
+pvEl.addEventListener('ended',()=>stopPV());
+function startPV(){if(pvBroken)return;pvOn=true;stopMusic(true);pvEl.currentTime=0;pvEl.muted=muted;pvEl.style.display='block';
+  pvEl.play().catch(()=>{pvEl.muted=true;pvEl.play().catch(()=>stopPV())})} // sound not allowed yet: play it silent
+function stopPV(){if(!pvOn)return;pvOn=false;pvIdle=0;pvEl.pause();pvEl.style.display='none';if(mode==='wait')playTitle()}
+function toWait(){pvIdle=0;mode='wait';myId=null;boardPage=0;boardT=0;renderBoards();show('oWait');playTitle()}
 function toPlayers(){audio();mode='psel';autoT=AUTO_SEC;mark('pcards',psel);show('oMode');playTitle()}
 function choosePlayers(n){if(n!==players||!plist.length){players=n;renderGames()}gsel=0;toGame()}
 function toGame(){audio();mode='gsel';autoT=AUTO_SEC;if(gsel>plist.length-1)gsel=0;mark('gcards',gsel);show('oGame');playTitle()}
@@ -2229,6 +2241,7 @@ function update(dt){
   if(mode==='wait'||mode==='psel'||mode==='gsel'||mode==='csel'||mode==='end'){
     sleigh.x+=sleigh.dir*dt*.1;sleighEdge();
   }
+  if(mode==='wait'&&!learn&&!pvOn){pvIdle+=dt;if(pvIdle>=PV_IDLE)startPV()}
   if(mode==='wait'){boardT+=dt;if(boardT>=BOARD_SEC){boardT=0;boardPage=(boardPage+1)%Math.ceil(RANKED.length/PER_PAGE);renderBoards(true)}}
   // nobody touching the select screens for a while: back to the waiting screen
   if(mode==='psel'||mode==='gsel'||mode==='csel'){
@@ -2441,6 +2454,7 @@ const isL2=()=>held2(-1),isR2=()=>held2(1),isD2=()=>held2(0);
 const keyCode=e=>e.code||e.key;
 addEventListener('keydown',e=>{
   const k=keyCode(e);
+  pvIdle=0;if(pvOn){e.preventDefault();stopPV();return}
   if(learn){
     e.preventDefault();
     if(e.key==='Escape'){learn=null;toWait();return}
@@ -2490,7 +2504,7 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{keys[keyCode(e)]=false;if(!anyHeld())lock=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 $('oWait').addEventListener('click',e=>{if(!e.target.closest('#tools'))toPlayers()});
-addEventListener('pointerdown',()=>{audio();playTitle()});
+addEventListener('pointerdown',e=>{pvIdle=0;if(pvOn){e.stopPropagation();stopPV();return}audio();playTitle()},true);
 /* ---------- BGM settings (staff) ---------- */
 function renderBgm(){
   $('bgmList').innerHTML=SLOTS.map(([id,label])=>`<div class="bgmRow" data-id="${id}"><b>${label}</b><span class="st">…</span>
@@ -2547,6 +2561,7 @@ $('clr').addEventListener('click',e=>{
 });
 loadUserTracks().then(()=>{if(mode==='wait')playTitle()});
 toWait();
+startPV(); // opening the page starts with the PV (silent until someone presses something: browsers block sound before that)
 }
 </script>
 </body>
