@@ -1987,7 +1987,7 @@ const Grab=Object.assign({},DuoBase,{
    The sleighs run by themselves (like ソリジャンプ); any button jumps. Hitting a snowman stops you for a moment.
    Boost stars float in the air between the snowmen: jump to grab one and you dash for 2 s, knocking snowmen away.
    First to the goal wins. ---------- */
-const SR_LEN=150,SR_V0=7,SR_V1=10,SR_ACC=6,SR_BOOST=1.6,SR_BT=2; // course (m), speed at start / near the goal (m/s), acceleration after a crash, boost ×, boost s
+const SR_LEN=120,SR_V0=5.5,SR_V1=7,SR_ACC=5,SR_BOOST=1.3,SR_BT=2; // course (m), speed at start / near the goal (m/s), acceleration after a crash, boost ×, boost s
 const SledRace=Object.assign({},DuoBase,{
   id:'sledrace',name:'そりレース',desc:'ふたりで そりの きょうそう！',unit:'ゴール',
   hint:'ボタンで ジャンプ！',hint2:'ほしを とると はやくなるよ！',sec:45,
@@ -2000,14 +2000,22 @@ const SledRace=Object.assign({},DuoBase,{
   init(){
     // one course for both: snowmen every 11–17 m (none near the start or the goal), a boost star in most gaps
     const obs=[],stars=[];for(let m=18;m<SR_LEN-8;m+=11+Math.random()*6)obs.push(m);
-    for(let k=0;k<obs.length-1;k++)if(Math.random()<.7)stars.push({m:(obs[k]+obs[k+1])/2,hk:.3+Math.random()*.15});
+    // stars come in little patterns (heights: .14 = on the ground, .3 = small hop, .46+ = full jump):
+    //  over a snowman, an arc that follows a well-timed jump; in the gaps a ground row, a high row, steps, a zigzag or a free arc
+    const ARC=[[-1.8,.36],[-.9,.58],[0,.65],[.9,.58],[1.8,.36]];
+    const PAT=[[[0,.14],[1.1,.14],[2.2,.14],[3.3,.14]],[[0,.48],[1,.48],[2,.48]],[[0,.14],[1.1,.3],[2.2,.46],[3.3,.6]],
+      [[0,.14],[1.2,.46],[2.4,.14],[3.6,.46]],ARC.map(([dx,h])=>[dx+1.8,h])];
+    for(const m of obs)if(Math.random()<.4)for(const[dx,hk]of ARC)stars.push({m:m+dx,hk});
+    for(let k=0;k<obs.length-1;k++){if(Math.random()<.3)continue;const pat=PAT[Math.floor(Math.random()*PAT.length)],len=pat[pat.length-1][0];
+      const a=obs[k]+3.2,b=obs[k+1]-3.2-len;if(b<=a)continue;const m=a+Math.random()*(b-a);
+      for(const[dx,hk]of pat)stars.push({m:m+dx,hk})}
     this.duoInit(()=>({d:0,v:0,h:0,vy:0,air:false,stun:0,boost:0,jumps:0,crash:0,stars:0,fin:0,t:0}));
     for(const s of this.st){s.obs=obs.map(m=>({m,done:0}));s.bst=stars.map(o=>({...o,done:0}))}this.goalT=0},
   act(s,dir){if(s.fin||s.air||s.stun>0)return;s.air=true;s.vy=this.JV();s.jumps++;tone(N.G5,.1,0,'square',.06);tone(N.C6,.12,.06,'square',.06)},
   JV(){return this.lane()*2.6}, GR(){return this.lane()*6.5}, // jump speed / gravity in px (scaled to the lane)
   lane(){return H*.34},                 // lane height
   gy(i){return H*(i?.94:.55)},          // lane ground line
-  pxm(){return S*.55},                  // screen px per metre
+  pxm(){return S*.42},                  // screen px per metre
   update(dt,play){this.pickTick(dt);
     for(const s of this.st){if(s.air){s.h+=s.vy*dt;s.vy-=this.GR()*dt;if(s.h<=0){s.h=0;s.vy=0;s.air=false}}}
     if(!play)return;
@@ -2016,7 +2024,7 @@ const SledRace=Object.assign({},DuoBase,{
       s.t+=dt;if(s.stun>0)s.stun-=dt;if(s.boost>0)s.boost-=dt;
       // the sleigh speeds up by itself (a little faster towards the goal); a boost makes it much faster
       const vt=(SR_V0+(SR_V1-SR_V0)*Math.min(1,s.d/SR_LEN))*(s.boost>0?SR_BOOST:1);
-      if(s.stun<=0)s.v=s.v<vt?Math.min(vt,s.v+SR_ACC*(s.boost>0?3:1)*dt):Math.max(vt,s.v-4*dt);
+      if(s.stun<=0)s.v=s.v<vt?Math.min(vt,s.v+SR_ACC*(s.boost>0?1.5:1)*dt):Math.max(vt,s.v-4*dt);
       s.d+=s.v*dt;
       const x0=this.sx(s,s.d);
       for(const o of s.obs){if(o.done)continue;if(o.m<s.d-.6){o.done=1;continue}
@@ -2026,9 +2034,13 @@ const SledRace=Object.assign({},DuoBase,{
           else{o.done=2;s.v=0;s.stun=.8;s.crash++;tone(180,.2,0,'sawtooth',.1);tone(90,.25,0,'square',.08);burst(x0+S*.3,this.gy(s.i)-S*.3,16,false)}}}
       // boost stars: grab one in the air
       for(const b of s.bst){if(b.done)continue;if(b.m<s.d-1){b.done=1;continue}
-        if(s.air&&Math.abs(b.m-s.d)<.8&&Math.abs(s.h+L*.13-L*b.hk)<L*.17){ // only in the air: you have to jump for it
-          b.done=2;s.boost=SR_BT;s.stars++;sfx.star();
-          burst(x0,this.gy(s.i)-L*.1-L*b.hk,22,true);texts.push({x:x0,y:this.gy(s.i)-L*.75,txt:'ブースト！',l:1,big:1,col:'#ffb020'})}}
+        if(Math.abs(b.m-s.d)<.8&&Math.abs(s.h+L*.13-L*b.hk)<L*.17){
+          // each star adds a bit of boost (up to 2 s), so a whole pattern keeps you boosting
+          b.done=2;if(s.boost<=0)texts.push({x:x0,y:this.gy(s.i)-L*.75,txt:'ブースト！',l:1,big:1,col:'#ffb020'});
+          s.boost=Math.min(SR_BT,Math.max(0,s.boost)+.7);s.stars++;s.chain=(s.chain||0)+1;
+          tone([N.C6,N.D5*2,N.E6,N.G6,N.C6*2][Math.min(4,s.chain-1)],.1,0,'square',.06);
+          burst(x0,this.gy(s.i)-L*.1-L*b.hk,10,true)}}
+      if(s.boost<=0)s.chain=0;
       s.sc=s.d; // (if time runs out, the one further along wins)
       if(s.d>=SR_LEN){s.d=SR_LEN;s.fin=1;
         if(this.winner<0){this.winner=s.i;this.goalT=1.6;sfx.star();comboFanfare(30);
@@ -2053,8 +2065,8 @@ const SledRace=Object.assign({},DuoBase,{
       for(const o of s.obs){if(o.done===2)continue;const x=this.sx(s,o.m);if(x<-S||x>W+S)continue;drawObstacle(g,'snowman',x,gy-L*.1,L*.5)}
       // boost stars: glowing, spinning a little
       for(const b of s.bst){if(b.done===2)continue;const x=this.sx(s,b.m);if(x<-S||x>W+S)continue;const y=gy-L*.1-L*b.hk+Math.sin(elapsed*4+b.m)*L*.03;
-        g.fillStyle='rgba(255,200,60,.3)';g.beginPath();g.arc(x,y,L*.13,0,7);g.fill();
-        g.save();g.translate(x,y);g.rotate(Math.sin(elapsed*3+b.m)*.3);star(g,0,0,L*.09,'#ffe14d');g.restore()}
+        g.fillStyle='rgba(255,200,60,.3)';g.beginPath();g.arc(x,y,L*.1,0,7);g.fill();
+        g.save();g.translate(x,y);g.rotate(Math.sin(elapsed*3+b.m)*.3);star(g,0,0,L*.07,'#ffe14d');g.restore()}
       // the sleigh (wobbles after a crash, rainbow glow while boosting); a ★ cue when a snowman is coming
       const sz=L*.4,px=this.sx(s,s.d),sy=gy-L*.1-s.h-sz*.34;
       if(s.boost>0)for(let k=0;k<2;k++)parts.push({x:px-sz*.8,y:sy+(Math.random()-.5)*sz*.5,vx:-300-Math.random()*200,vy:(Math.random()-.5)*60,l:.4,c:RAINBOW[Math.floor(Math.random()*6)],r:3+Math.random()*4});
