@@ -327,8 +327,9 @@ const AUTO_SEC=60, END_IDLE=20, SP_SEC=6;
 // A prize result screen stays until staff act (Esc key or a mouse click): no timeout, and the blue/red buttons don't leave it.
 // lines chosen by the organiser so the sticker stays rare (an auto-play bot playing near-perfectly averaged about 20,000 per game)
 // rhythm: one line per difficulty (かんたん/ふつう/むずかしい), about 65% of a perfect run
+// survivor has no score line either: the sticker is for beating the director (see Survivor.prizeOk)
 // rhythm かんたん has no score line: the sticker is for catching every present ぴったり (see Rhythm.prizeOk)
-const PRIZE={catch:30000,chimney:42000,race:27000,rhythm:[Infinity,17500,34000],survivor:42000,puzzle:16000,tree:11000};
+const PRIZE={catch:30000,chimney:42000,race:27000,rhythm:[Infinity,17500,34000],survivor:Infinity,puzzle:16000,tree:11000};
 const prizeLine=()=>{const p=PRIZE[G().id];return Array.isArray(p)?p[ch]:p};
 let prizeShown=false,endIdle=END_IDLE,prizeHold=false;
 // optional real sticker design (img/sticker.png); if the file isn't there the character sticker is drawn instead
@@ -1418,7 +1419,8 @@ const Survivor={
   kill(f,i){
     const d=SV_FOES[f.type];this.foes.splice(i,1);this.kills++;
     award(d.pts,f.x,f.y,f.type==='boss'?'かんちょう げきたい！':f.type==='big'?'おおきな ゆきだるまを たおした！':'',CH[ch].x2);
-    if(f.type==='boss'){this.bossDead=1;pinkBurst(f.x,f.y);comboFanfare(30);burst(f.x,f.y,40,true)}else burst(f.x,f.y,f.type==='big'?30:8,f.type==='big');
+    if(f.type==='boss'){this.bossDead=1;pinkBurst(f.x,f.y);comboFanfare(30);burst(f.x,f.y,40,true);
+      if(!prizeShown){prizeShown=true;texts.push({x:W/2,y:H*.45,txt:'スペシャルシール ゲット！',l:2.4,big:1,huge:1,col:'#ff4d6d'});sfx.star();setTimeout(()=>sfx.star(),200)}}else burst(f.x,f.y,f.type==='big'?30:8,f.type==='big');
     for(let k=0;k<d.xp;k++)this.gems.push({x:f.x+(Math.random()-.5)*S*.4,y:f.y,vy:S*(.6+Math.random()*.4)});
   },
   fire(){
@@ -1488,6 +1490,7 @@ const Survivor={
     if(this.gems.some(gm=>gm.got)){this.gems=this.gems.filter(gm=>!gm.got);updHud()}
     if(this.xp>=this.need&&!this.over){this.xp-=this.need;this.need=Math.round(this.need*1.35+2);this.levelUp()}
   },
+  prizeOk(){return !!this.bossDead}, // beat the director = sticker
   resultText(){return `たおした てき ${this.kills}・レベル ${this.lv}`+(this.bossDead?'・かんちょう げきたい！':'')},
   draw(){
     const py=this.py();
