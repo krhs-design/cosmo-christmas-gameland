@@ -799,7 +799,8 @@ const Catch={
     }
     for(const it of items){
       it.y+=it.vy*dt*fall;it.x+=Math.sin(elapsed*2+it.sw)*dt*20;it.rot=Math.sin(elapsed*3+it.sw)*.25;
-      if(on&&c.magnet&&!bad(it.t)&&it.y>H*.3)it.x+=(p.x-it.x)*Math.min(1,dt*4);
+      // hurricane: pulls in only what falls near napo (about a third of the screen around her), so you still have to move
+      if(on&&c.magnet&&!bad(it.t)&&it.y>H*.3){const dx=p.x-it.x,R=Math.max(S*1.7,W*.16);if(Math.abs(dx)<R)it.x+=dx*Math.min(1,dt*4)}
       if(play&&!it.done&&Math.abs(it.x-p.x)<reach&&it.y>p.y-S*.55&&it.y<p.y+S*.15){it.done=1;this.got(it)}
       if(!it.done&&!it.missed&&it.y>p.y+S*.3){it.missed=1;if(it.run)it.run.lost++;if(play&&!bad(it.t)&&combo>0)miss(it.x,p.y,'おしい！')}
       if(it.y>H+60)it.done=1;
