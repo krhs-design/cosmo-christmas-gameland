@@ -5,8 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>コスモホール クリスマスゲームランド</title>
 <meta name="claude:search" content="子ども向けのクリスマスのミニゲーム集。落ちてくるプレゼントを受け止めるキャッチゲーム、ソリからプレゼントを落としてえんとつに入れるタイミングゲーム、ソリで障害物をジャンプして飛びこえるゲームの3つを、左右2つのボタンだけで遊ぶ。3人のキャラクターから選び、それぞれにとくせいと必殺技がある。待機画面にゲームごとのランキング、プレイ後に順位が出る、スクリーン投影向けのシンプルなゲーム。">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+<!-- fonts are in the fonts/ folder (cut down to the characters this page uses), so they work without the internet -->
+<link rel="preload" href="fonts/MochiyPopOne-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/MPLUSRounded1c-ExtraBold.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:"Mochiy Pop One";src:url(fonts/MochiyPopOne-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"M PLUS Rounded 1c";src:url(fonts/MPLUSRounded1c-Medium.woff2) format("woff2");font-weight:400 600;font-display:swap}
+@font-face{font-family:"M PLUS Rounded 1c";src:url(fonts/MPLUSRounded1c-ExtraBold.woff2) format("woff2");font-weight:700 900;font-display:swap}
+</style>
 <style>
 :root{color-scheme:dark;--deep:#0b1a3d;--red:#d8352c;--gold:#f6c445;--snow:#fbfdff;--brown:#3a2418;--green:#1f9a5a}
 *{box-sizing:border-box;min-width:0}
@@ -2561,6 +2567,7 @@ $('clr').addEventListener('click',e=>{
 });
 loadUserTracks().then(()=>{if(mode==='wait')playTitle()});
 toWait();
+document.fonts?.ready.then(()=>{drawThumbs();if(mode==='wait')renderBoards()});
 startPV(); // opening the page starts with the PV (silent until someone presses something: browsers block sound before that)
 }
 </script>
