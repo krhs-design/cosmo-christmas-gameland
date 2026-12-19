@@ -231,6 +231,13 @@ h2{font-size:clamp(28px,4vw,50px)}
 button:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
 @media(max-width:760px){.boards{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.trio img,#rImg,.blink,#sp.full,.alt .key,.both .key{animation:none}.card{transition:none}}
+/* how many players: two big cards with pictures (1 character / 2 characters) */
+#pcards{--n:2;width:min(100%,960px)}
+#pcards .pics{display:flex;justify-content:center;align-items:flex-end;gap:6%;height:30vh}
+#pcards .pics img{width:auto;height:100%;max-height:30vh;aspect-ratio:auto}
+#pcards .pps{display:flex;justify-content:center;gap:12%;margin-top:6px}
+#pcards .pp{font:clamp(18px,2.4vw,32px)/1 "Mochiy Pop One",sans-serif;color:#fff;padding:6px 18px;border-radius:999px;border:3px solid #fff}
+#pcards b{font-size:clamp(24px,3.4vw,46px)}
 </style>
 </head>
 <body>
@@ -247,6 +254,12 @@ button:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
     <div class="boards" id="boards"></div>
     <div id="bpage"></div>
     <div class="btnhint pulse"><span class="key y">★</span>ボタンで スタート！</div>
+  </section>
+
+  <section class="ov" id="oMode">
+    <h2>なんにんで あそぶ？</h2>
+    <div class="cards" id="pcards"></div>
+    <div class="row2"><div class="btnhint alt"><span class="key l">◀</span>えらぶ<span class="key r">▶</span></div><div class="btnhint pulse"><span class="key y">★</span>けってい</div><button class="card back" id="backP" data-back="1"><span class="arr">↩</span><b>もどる</b></button></div>
   </section>
 
   <section class="ov" id="oGame">
@@ -283,7 +296,7 @@ button:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
   </section>
 
   <section class="ov" id="oKey">
-    <h2>ボタン せってい</h2>
+    <h2 id="keyTitle">ボタン せってい</h2>
     <p id="keyMsg" style="font:800 clamp(22px,3vw,36px)/1.3 'M PLUS Rounded 1c',sans-serif;margin:0"></p>
     <p class="staff">あお → あか → ★（きいろ）の じゅんに 3つ おします。キーボードのボタンも、ゲームパッドのボタンも登録できます。やめるときは Esc キー。キーボードの ← → と Enter はいつでも使えます。</p>
   </section>
@@ -295,7 +308,7 @@ button:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
     <button id="bgmClose">とじる</button>
   </section>
 
-  <div id="tools"><button id="bgmBtn">BGMせってい</button><button id="keys">ボタンせってい</button><button id="snd">おと：オン</button><button id="fs">ぜんがめん</button><button id="clr">ランキングをけす</button></div>
+  <div id="tools"><button id="bgmBtn">BGMせってい</button><button id="keys">ボタンせってい</button><button id="keys2">2Pボタンせってい</button><button id="snd">おと：オン</button><button id="fs">ぜんがめん</button><button id="clr">ランキングをけす</button></div>
 </div>
 
 <script>
@@ -419,8 +432,8 @@ const sfx={
 // Each slot plays, in order of preference: a file the staff picked in "BGMせってい"
 // (kept in this browser's IndexedDB), else the file of this name next to index.html.
 // (the rhythm game plays its own songs from rhythm/)
-const SLOTS=[['title','タイトル'],['catch','プレゼントキャッチ'],['chimney','えんとつシュート'],['race','ソリジャンプ'],['survivor','スノーサバイバー'],['boss','かんちょう（ボス）'],['puzzle','オーナメントポップ'],['tree','ツリーのびのび']];
-const MUSIC={title:'Over_the_Snowy_Rooftops.mp3',catch:'Snowdrift_Scramble.mp3',chimney:'Above_The_Sleeping_Village.mp3',race:'Snowdrift_Racer.mp3',survivor:'Snowmen_on_the_Run.mp3',boss:'boss_kanchou.mp3',puzzle:'Sleigh_Bell_Parade.mp3',tree:'The_Tinsel_Level.mp3'};
+const SLOTS=[['title','タイトル'],['catch','プレゼントキャッチ'],['chimney','えんとつシュート'],['race','ソリジャンプ'],['survivor','スノーサバイバー'],['boss','かんちょう（ボス）'],['puzzle','オーナメントポップ'],['tree','ツリーのびのび'],['duel','ツリーたいけつ（2にん）'],['grab','プレゼントとりあい（2にん）'],['sledrace','そりレース（2にん）']];
+const MUSIC={title:'Over_the_Snowy_Rooftops.mp3',catch:'Snowdrift_Scramble.mp3',chimney:'Above_The_Sleeping_Village.mp3',race:'Snowdrift_Racer.mp3',survivor:'Snowmen_on_the_Run.mp3',boss:'boss_kanchou.mp3',puzzle:'Sleigh_Bell_Parade.mp3',tree:'The_Tinsel_Level.mp3',duel:'The_Tinsel_Level.mp3',grab:'Snowdrift_Scramble.mp3',sledrace:'Snowdrift_Racer.mp3'};
 const VOL={title:.45};
 const musicCache={},userTrack={}; // userTrack[id]={name,url}
 let music=null,musicId=null;
@@ -1401,7 +1414,8 @@ const Survivor={
   fire(){
     const c=CH[ch];
     if(c.chop){this.slash=.7;tone(180,.25,0,'sawtooth',.12);
-      for(let i=this.foes.length-1;i>=0;i--){const f=this.foes[i];if(f.type==='boss'||f.type==='big'){f.hp-=25;f.hit=.15;if(f.hp<=0)this.kill(f,i)}else this.kill(f,i)}}
+      for(let i=this.foes.length-1;i>=0;i--){const f=this.foes[i];if(f.type==='boss'||f.type==='big'){f.hp-=25;f.hit=.15;if(f.hp<=0)this.kill(f,i)}else this.kill(f,i)}
+      spT=0;updSp()} // one chop and done: the special ends at once so the gauge can charge again
     if(c.magnet)for(const gm of this.gems)gm.pull=1;
   },
   update(dt,play){
@@ -1807,12 +1821,260 @@ const Tree={
     if(spOn()&&CH[ch].magnet){g.strokeStyle='rgba(233,120,58,.6)';g.lineWidth=5;for(let j=0;j<4;j++){const yy=ty+S*(.4+j*.5),a=elapsed*10+j;g.beginPath();g.ellipse(cx,yy,S*(.7+j*.15),S*.15,0,a%(Math.PI*2),a%(Math.PI*2)+4);g.stroke()}}
     // all three buttons work: show them pulsing so children keep mashing
     const r=Math.min(W,H)*.045,by=H-r*1.2,beat=Math.sin(elapsed*16)>0;
-    arrowBtn(cx-S*1.6,by,r,-1,isL()||(mode==='play'&&beat&&this.idle>.4));starBtn(cx,by,r*.9,isD());arrowBtn(cx+S*1.6,by,r,1,isR()||(mode==='play'&&!beat&&this.idle>.4));
+    const iL=this.inL?this.inL():isL(),iR=this.inR?this.inR():isR(),iD=this.inD?this.inD():isD(); // the duel draws each half with its own player's buttons
+    arrowBtn(cx-S*1.6,by,r,-1,iL||(mode==='play'&&beat&&this.idle>.4));starBtn(cx,by,r*.9,iD);arrowBtn(cx+S*1.6,by,r,1,iR||(mode==='play'&&!beat&&this.idle>.4));
     if(mode==='play'&&this.idle>.4)outlined('れんだ！',cx,by-r*1.9,S*.3,'#ffe14d');
   }
 };
 
-const GAMES=[Catch,Chimney,Race,Rhythm,Survivor,Puzzle,Tree];
+/* ================= 2-player games =================
+   Shared by every 2-player game: both players pick a character on their own half of the screen
+   (blue/red change, ★ = OK) and the countdown starts once both are ready; at the end each half shows
+   かち！ / ざんねん！ / ひきわけ！ with the character's happy or sad face. No ranking and no specials. */
+const DUO_COL=['#ff5a4e','#3d8bfd'];
+const DuoBase={
+  duo:1,noSp:1,gmax:99,autoFire:99,
+  duoInit(mk){this.phase='pick';this.pickT=0;this.winner=-1;moodT=0;
+    this.st=[0,1].map(i=>Object.assign(mk(i),{i,c:i?2:0,ready:false,sc:0,mood:null,
+      inL:()=>i?isL2():isL(),inR:()=>i?isR2():isR(),inD:()=>i?isD2():isD()}))},
+  holdCount(){return this.phase==='pick'},  // the engine's countdown waits while the players pick
+  begin(){this.phase='play'},
+  // i = player (0 = 1P, 1 = 2P), dir = -1 blue / 1 red / 0 ★
+  input(i,dir){const s=this.st[i];
+    if(mode==='count'&&this.phase==='pick'){this.pickT=0;
+      if(dir===0){if(!s.ready){s.ready=true;sfx.beep(true);if(this.st.every(q=>q.ready)){this.phase='count';cnt=3;lastCnt=3;sfx.beep(false)}}}
+      else{s.ready=false;s.c=(s.c+dir+CH.length)%CH.length;sfx.move()}
+      return}
+    if(mode==='play'&&this.phase==='play')this.act(s,dir)},
+  // nobody presses on the pick screen for a long time: back to the waiting screen
+  pickTick(dt){if(this.phase==='pick'&&mode==='count'){this.pickT+=dt;if(this.pickT>AUTO_SEC)quit()}},
+  end(){stopMusic(false);mode='end';endT=0;endIdle=END_IDLE;prizeHold=false;
+    $('hud').style.display='none';$('quitBtn').style.display='none';sfx.end();
+    const [a,b]=this.st;if(this.winner<0)this.winner=a.sc===b.sc?-1:a.sc>b.sc?0:1;this.phase='result';
+    this.st.forEach((s,i)=>s.mood=this.winner<0||this.winner===i?'happy':'sad');
+    for(let k=0;k<4;k++)setTimeout(()=>{if(mode==='end'&&G()===this)confetti(this.winner<0?W/2:W*(this.winner?.75:.25),H*.3,40)},300+k*350);
+    setTimeout(()=>{if(mode==='end')playTitle()},2600)},
+  badge(x,y,i,k=1){g.fillStyle=DUO_COL[i];rrect(g,x-S*.5*k,y-S*.22*k,S*k,S*.44*k,S*.18*k);g.fill();
+    g.strokeStyle='#fff';g.lineWidth=3;rrect(g,x-S*.5*k,y-S*.22*k,S*k,S*.44*k,S*.18*k);g.stroke();
+    g.textAlign='center';g.textBaseline='middle';outlined((i+1)+'P',x,y,S*.3*k,'#fff','#0b1a3d')},
+  // pick screen / result screen, one half each (drawn over the game scene)
+  drawOverlays(){if(this.phase!=='pick'&&this.phase!=='result')return;
+    g.textAlign='center';g.textBaseline='middle';
+    for(const s of this.st){const x=W*(s.i?.75:.25);
+      if(this.phase==='pick')this.drawPick(s,x);else this.drawResult(s,x);
+      this.badge(x,H*.15,s.i)}
+    g.fillStyle='rgba(255,255,255,.9)';g.fillRect(W/2-3,0,6,H)},
+  drawPick(s,x){const hw=W/2,cy=H*.52,im=fulls[s.c],hh=Math.min(H*.4,hw*.55),r=Math.min(W,H)*.045;
+    g.fillStyle='rgba(5,12,32,.86)';g.fillRect(s.i*hw,0,hw,H);
+    if(ok(im)){const w=hh*im.naturalWidth/im.naturalHeight;g.drawImage(im,x-w/2,cy-hh/2,w,hh)}
+    outlined(CH[s.c].name,x,cy+hh/2+S*.25,S*.28,'#fff');
+    if(!s.ready){outlined('キャラを えらんでね',x,H*.27,S*.3,'#ffe14d');
+      arrowBtn(x-hw*.36,cy,r,-1,s.inL());arrowBtn(x+hw*.36,cy,r,1,s.inR());
+      starBtn(x,H*.9,r*.9,s.inD()||Math.sin(elapsed*8)>0);outlined('★で OK！',x+r*2.6,H*.9,S*.24,'#ffe14d')}
+    else{outlined('OK！',x,H*.27,S*.5,'#5be37d','#fff');outlined('あいてを まってね',x,H*.9,S*.24,'#fff')}},
+  drawResult(s,x){const hw=W/2,win=this.winner===s.i,tie=this.winner<0,k=Math.min(1,endT*3);
+    if(!win&&!tie){g.fillStyle='rgba(5,12,32,.6)';g.fillRect(s.i*hw,0,hw,H)}
+    // the character big, with the happy / sad face, then the result under it
+    const im=(s.mood&&ok(moods[s.c][s.mood]))?moods[s.c][s.mood]:fulls[s.c],ih=H*.3,iy=H*.36;
+    if(ok(im)){const iw=ih*im.naturalWidth/im.naturalHeight,b=win?1+Math.abs(Math.sin(endT*5))*.06:1;g.drawImage(im,x-iw*b/2,iy-ih*b/2,iw*b,ih*b)}
+    if(win){g.font=`${Math.round(S*.4)}px sans-serif`;g.fillText('👑',x+S*.75,H*.15)}
+    const py=H*.52,ph=H*.32,[l1,l2]=this.resLines(s);g.fillStyle='rgba(5,12,32,.75)';rrect(g,x-hw*.4,py,hw*.8,ph,S*.25);g.fill();
+    outlined(tie?'ひきわけ！':win?'かち！':'ざんねん！',x,py+ph*.27,Math.min(ph*.36,S*(win?.6:.45))*(.6+.4*k),win?'#f6c445':'#fff',win?'#d8352c':'#0b1a3d');
+    outlined(l1,x,py+ph*.62,Math.min(ph*.22,S*.36),'#fff');
+    outlined(l2,x,py+ph*.85,Math.min(ph*.13,S*.2),'#ffe14d')}
+};
+
+/* ---------- 2P game 1: tree duel. The screen is split in two and each player mashes their own tree. ---------- */
+const Duel=Object.assign({},DuoBase,{
+  id:'duel',name:'ツリーのびのび たいけつ',desc:'ふたりで れんだ たいけつ！',unit:'れんだ',
+  hint:'ボタンを れんだ！',hint2:'たかく のばした ほうが かち！',sec:15,
+  thumb(c,w,h){c.fillStyle='#132a5c';c.fillRect(0,0,w,h);
+    for(let i=0;i<2;i++){const cx=w*(i?.75:.25),th=h*(i?.5:.62);
+      c.globalAlpha=.22;c.fillStyle=DUO_COL[i];c.fillRect(i*w/2,0,w/2,h);c.globalAlpha=1;
+      c.fillStyle='#eef5ff';c.fillRect(i*w/2,h*.88,w/2,h*.12);c.fillStyle='#6b4226';c.fillRect(cx-w*.02,h*.8,w*.04,h*.08);
+      for(let k=0;k<5;k++){const y0=h*.82-k*th/5,ww=h*(.2-k*.028);c.fillStyle=k%2?'#1f9a5a':'#1f7a4a';c.beginPath();c.moveTo(cx-ww,y0);c.lineTo(cx,y0-th*.3);c.lineTo(cx+ww,y0);c.fill();
+        drawOrnament(c,cx-ww*.5,y0-h*.03,h*.022,k%4)}
+      star(c,cx,h*.82-th*1.1,h*.06,'#f6c445');duoThumbBadge(c,cx,h*.118,h,i)}
+    duoThumbVS(c,w,h,h*.45)},
+  init(){this.duoInit(()=>{const s=Object.create(Tree);Tree.init.call(s);s.last=null;return s})},
+  act(s,dir){const alt=s.last!==null&&dir!==s.last;s.last=dir;s.sc+=alt?15:10;s.idle=0;s.presses++;s.pop=1;
+    const x=W*(s.i?.75:.25),ty=s.sy(s.topW()),sc=[N.C5,N.D5,N.E5,N.G5,N.C6*.84,N.C6];
+    tone(sc[s.presses%6]*(s.i?1.26:1)*(1+Math.min(1,s.sc/8000)*.5),.06,0,'square',.04);
+    for(let k=0;k<3;k++)parts.push({x:x+(Math.random()-.5)*S*.6,y:ty+S*.2,vx:(Math.random()-.5)*260,vy:-120-Math.random()*200,l:.6,c:RAINBOW[(s.presses+k)%6],r:3+Math.random()*3})},
+  update(dt,play){
+    for(const s of this.st){
+      s.hv+=(s.sc-s.hv)*Math.min(1,dt*8);const want=Math.max(0,s.topW()-(GY-H*.42));s.cam+=(want-s.cam)*Math.min(1,dt*6);if(s.pop>0)s.pop-=dt*5;
+      if(!play)continue;s.idle+=dt;
+      const m=s.sc/10;while(s.mile<TREE_MILES.length&&m>=TREE_MILES[s.mile][0]){texts.push({x:W*(s.i?.75:.25),y:H*.62,txt:TREE_MILES[s.mile][1],l:1.6,col:'#4dc3ff'});sfx.star();s.mile++}}
+    this.pickTick(dt)},
+  resLines(s){return [fmt(Math.floor(s.sc/10))+'m',`れんだ ${s.presses}かい`]},
+  draw(){
+    // each half is the normal tree scene drawn at half width
+    const W0=W,ch0=ch,m0=mood,t0=moodT;
+    for(const s of this.st){g.save();g.beginPath();g.rect(s.i*W0/2,0,W0/2,H);g.clip();g.translate(s.i*W0/2,0);
+      W=W0/2;ch=s.c;mood=s.mood;moodT=s.mood?1:0;
+      try{Tree.draw.call(s)}finally{W=W0;ch=ch0;mood=m0;moodT=t0;g.restore()}}
+    g.fillStyle='rgba(255,255,255,.9)';g.fillRect(W/2-3,0,6,H);
+    if(this.phase==='pick'||this.phase==='result'){this.drawOverlays();return}
+    const [a,b]=this.st,lead=a.sc===b.sc?-1:a.sc>b.sc?0:1;
+    for(const s of this.st){const x=W*(s.i?.75:.25);this.badge(x,H*.15,s.i);
+      if(mode==='play'&&lead===s.i){g.font=`${Math.round(S*.4)}px sans-serif`;g.fillText('👑',x+S*.75,H*.15)}}}
+});
+function duoThumbBadge(c,cx,cy,h,i){c.fillStyle=DUO_COL[i];rrect(c,cx-h*.12,cy-h*.065,h*.24,h*.13,h*.05);c.fill();
+  c.fillStyle='#fff';c.font=`bold ${Math.round(h*.1)}px sans-serif`;c.textAlign='center';c.textBaseline='middle';c.fillText((i+1)+'P',cx,cy)}
+function duoThumbVS(c,w,h,y){c.font=`bold ${Math.round(h*.2)}px sans-serif`;c.textAlign='center';c.textBaseline='middle';c.lineWidth=6;c.strokeStyle='#d8352c';c.strokeText('VS',w/2,y);c.fillStyle='#ffe14d';c.fillText('VS',w/2,y)}
+
+/* ---------- 2P game 2: present grab. Both characters share one screen and race to catch falling presents.
+   Same items and points as プレゼントキャッチ; a snowball freezes you for a moment. Most points wins. ---------- */
+const GRAB_MIX=[['present',46],['cane',14],['bell',20],['star',6],['snow',14]];
+const Grab=Object.assign({},DuoBase,{
+  id:'grab',name:'プレゼント とりあい',desc:'ふたりで プレゼントを とりあい！',unit:'ゲット',
+  hint:'あお・あかで うごいて キャッチ！',hint2:'たくさん とった ほうが かち！',sec:30,
+  thumb(c,w,h){c.fillStyle='#132a5c';c.fillRect(0,0,w,h);c.fillStyle='#eef5ff';c.fillRect(0,h*.84,w,h*.16);
+    for(const[t,x,y,k]of[['present',.2,.3,0],['bell',.5,.18,1],['star',.78,.34,2],['present',.4,.48,3],['snow',.66,.55,0]])drawItem(c,t,w*x,h*y,h*.16,0,k);
+    for(let i=0;i<2;i++){const im=fulls[i?2:0],x=w*(i?.72:.28);if(ok(im)){const ih=h*.36,iw=ih*im.naturalWidth/im.naturalHeight;c.drawImage(im,x-iw/2,h*.86-ih,iw,ih)}
+      duoThumbBadge(c,x,h*.42,h,i)}
+    duoThumbVS(c,w,h,h*.72)},
+  init(){this.duoInit(i=>({x:W*(i?.7:.3),frz:0,got:0,sq:0,say:'',sayT:0,face:1}));this.items=[];this.spawnT=.6},
+  act(s,dir){}, // moving is read from the held buttons every frame
+  py(){return GY-S*.48},
+  spawn(){let r=Math.random()*100,t='present';for(const[k,w]of GRAB_MIX){if(r<w){t=k;break}r-=w}
+    const prog=1-left/this.sec;
+    this.items.push({t,x:W*(.06+Math.random()*.88),y:-S*.4,vy:H*(.26+Math.random()*.12+prog*.14),s:S*.5,sw:Math.random()*6,col:Math.floor(Math.random()*5)})},
+  update(dt,play){this.pickTick(dt);
+    for(const s of this.st){if(s.sq>0)s.sq-=dt*4;if(s.sayT>0)s.sayT-=dt;if(s.frz>0)s.frz-=dt}
+    if(!play)return;
+    const prog=1-left/this.sec;
+    this.spawnT-=dt;if(this.spawnT<=0){this.spawn();this.spawnT=.5-prog*.22}
+    for(const s of this.st){if(s.frz>0)continue;const v=W*.62*dt;
+      if(s.inL()){s.x-=v;s.face=-1}if(s.inR()){s.x+=v;s.face=1}s.x=Math.min(Math.max(s.x,S*.4),W-S*.4)}
+    const py=this.py();
+    for(const it of this.items){it.y+=it.vy*dt;it.sw+=dt*3;
+      if(it.done||it.y<py-S*.5||it.y>py+S*.25)continue;
+      // whoever is nearest (and close enough) gets it
+      let best=null,bd=S*.58;for(const s of this.st){const d=Math.abs(s.x-(it.x+Math.sin(it.sw)*S*.1));if(d<bd){bd=d;best=s}}
+      if(!best)continue;it.done=1;
+      if(it.t==='snow'){best.frz=1;best.say='ひえひえ〜';best.sayT=1;sfx.snow();
+        for(let k=0;k<12;k++)parts.push({x:it.x,y:it.y,vx:(Math.random()-.5)*300,vy:-Math.random()*250,l:.7,c:'#e6f1ff',r:5});continue}
+      const pt=ITEMS[it.t].pt;best.sc+=pt;best.got++;best.sq=1;
+      texts.push({x:it.x,y:it.y-S*.3,txt:'+'+pt,l:.8,col:DUO_COL[best.i]});
+      it.t==='star'?sfx.star():tone(best.i?N.E6:N.C6,.08,0,'square',.06);burst(it.x,it.y,it.t==='star'?18:8,it.t==='star')}
+    this.items=this.items.filter(it=>!it.done&&it.y<H+S)},
+  resLines(s){return [fmt(s.sc)+'てん',`とった かず ${s.got}こ`]},
+  draw(){
+    g.fillStyle='rgba(238,245,255,.95)';g.fillRect(0,GY,W,H-GY);
+    for(const it of this.items)drawItem(g,it.t,it.x+Math.sin(it.sw)*S*.1,it.y,it.s,Math.sin(it.sw)*.3,it.col);
+    const py=this.py(),[a,b]=this.st,lead=a.sc===b.sc?-1:a.sc>b.sc?0:1;
+    for(const s of this.st){
+      // a ring in the player's colour under the feet, the character, and a 1P / 2P tag over the head
+      g.fillStyle=DUO_COL[s.i];g.globalAlpha=.55;g.beginPath();g.ellipse(s.x,GY,S*.5,S*.12,0,0,7);g.fill();g.globalAlpha=1;
+      const im=s.frz>0&&ok(moods[s.c].sad)?moods[s.c].sad:s.sq>0&&ok(moods[s.c].happy)?moods[s.c].happy:fulls[s.c];
+      if(ok(im)){const ih=S*1.05*(1-s.sq*.06),iw=S*1.05*im.naturalWidth/im.naturalHeight*(1+s.sq*.06);
+        g.save();g.translate(s.x,GY);g.scale(s.face,1);if(s.frz>0)g.filter='brightness(1.1) saturate(.4)';g.drawImage(im,-iw/2,-ih,iw,ih);g.restore()}
+      if(s.frz>0){g.fillStyle='rgba(180,220,255,.35)';rrect(g,s.x-S*.45,GY-S*1.1,S*.9,S*1.1,S*.15);g.fill()}
+      this.badge(s.x,GY-S*1.3,s.i,.7);
+      if(mode==='play'&&lead===s.i){g.font=`${Math.round(S*.3)}px sans-serif`;g.fillText('👑',s.x+S*.55,GY-S*1.3)}
+      if(s.sayT>0){g.font=fontOf(S*.18,false);const tw=g.measureText(s.say).width+24;g.fillStyle='#fff';rrect(g,s.x-tw/2,GY-S*1.85,tw,S*.28,S*.12);g.fill();
+        g.fillStyle='#3a2418';g.textAlign='center';g.textBaseline='middle';g.fillText(s.say,s.x,GY-S*1.71)}}
+    // scores at the top corners
+    g.textBaseline='middle';
+    for(const s of this.st){const x=s.i?W*.66:W*.2,y=H*.15;this.badge(x-S*.95,y,s.i,.8);
+      g.textAlign='left';outlined(fmt(s.sc)+'てん',x-S*.4,y,S*.32,'#fff');g.textAlign='center'}
+    this.drawOverlays()}
+});
+
+/* ---------- 2P game 3: sleigh race. Two lanes (1P top, 2P bottom) on the same course.
+   The sleighs run by themselves (like ソリジャンプ); any button jumps. Hitting a snowman stops you for a moment.
+   Boost stars float in the air between the snowmen: jump to grab one and you dash for 2 s, knocking snowmen away.
+   First to the goal wins. ---------- */
+const SR_LEN=150,SR_V0=7,SR_V1=10,SR_ACC=6,SR_BOOST=1.6,SR_BT=2; // course (m), speed at start / near the goal (m/s), acceleration after a crash, boost ×, boost s
+const SledRace=Object.assign({},DuoBase,{
+  id:'sledrace',name:'そりレース',desc:'ふたりで そりの きょうそう！',unit:'ゴール',
+  hint:'ボタンで ジャンプ！',hint2:'ほしを とると はやくなるよ！',sec:45,
+  thumb(c,w,h){c.fillStyle='#132a5c';c.fillRect(0,0,w,h);
+    for(let i=0;i<2;i++){const gy=h*(i?.92:.47);c.globalAlpha=.22;c.fillStyle=DUO_COL[i];c.fillRect(0,gy-h*.42,w,h*.42);c.globalAlpha=1;
+      c.fillStyle='#eef5ff';c.fillRect(0,gy-h*.04,w,h*.04);drawObstacle(c,'snowman',w*(i?.55:.62),gy-h*.04,h*.26);star(c,w*(i?.7:.45),gy-h*.27,h*.06,'#ffe14d');
+      for(let k=0;k<6;k++){c.fillStyle=k%2?'#111':'#fff';c.fillRect(w*.86,gy-h*.04-h*.06*(k+1),w*.03,h*.06)}
+      const sv=elapsed;elapsed=0;drawSleigh(c,w*(i?.22:.32),gy-h*.12,h*.11,1,imgs[i?2:0],true);elapsed=sv;duoThumbBadge(c,w*.08,gy-h*.32,h,i)}
+    c.fillStyle='#fff';c.fillRect(0,h*.5-2,w,4)},
+  init(){
+    // one course for both: snowmen every 11–17 m (none near the start or the goal), a boost star in most gaps
+    const obs=[],stars=[];for(let m=18;m<SR_LEN-8;m+=11+Math.random()*6)obs.push(m);
+    for(let k=0;k<obs.length-1;k++)if(Math.random()<.7)stars.push({m:(obs[k]+obs[k+1])/2,hk:.3+Math.random()*.15});
+    this.duoInit(()=>({d:0,v:0,h:0,vy:0,air:false,stun:0,boost:0,jumps:0,crash:0,stars:0,fin:0,t:0}));
+    for(const s of this.st){s.obs=obs.map(m=>({m,done:0}));s.bst=stars.map(o=>({...o,done:0}))}this.goalT=0},
+  act(s,dir){if(s.fin||s.air||s.stun>0)return;s.air=true;s.vy=this.JV();s.jumps++;tone(N.G5,.1,0,'square',.06);tone(N.C6,.12,.06,'square',.06)},
+  JV(){return this.lane()*2.6}, GR(){return this.lane()*6.5}, // jump speed / gravity in px (scaled to the lane)
+  lane(){return H*.34},                 // lane height
+  gy(i){return H*(i?.94:.55)},          // lane ground line
+  pxm(){return S*.55},                  // screen px per metre
+  update(dt,play){this.pickTick(dt);
+    for(const s of this.st){if(s.air){s.h+=s.vy*dt;s.vy-=this.GR()*dt;if(s.h<=0){s.h=0;s.vy=0;s.air=false}}}
+    if(!play)return;
+    const L=this.lane();
+    for(const s of this.st){if(s.fin){s.v*=Math.exp(-2*dt);s.d+=s.v*dt;continue}
+      s.t+=dt;if(s.stun>0)s.stun-=dt;if(s.boost>0)s.boost-=dt;
+      // the sleigh speeds up by itself (a little faster towards the goal); a boost makes it much faster
+      const vt=(SR_V0+(SR_V1-SR_V0)*Math.min(1,s.d/SR_LEN))*(s.boost>0?SR_BOOST:1);
+      if(s.stun<=0)s.v=s.v<vt?Math.min(vt,s.v+SR_ACC*(s.boost>0?3:1)*dt):Math.max(vt,s.v-4*dt);
+      s.d+=s.v*dt;
+      const x0=this.sx(s,s.d);
+      for(const o of s.obs){if(o.done)continue;if(o.m<s.d-.6){o.done=1;continue}
+        if(Math.abs(o.m-s.d)<.55&&s.h<L*.18){
+          if(s.boost>0){o.done=2;tone(180,.2,0,'sawtooth',.1);burst(x0+S*.3,this.gy(s.i)-S*.3,20,true); // boosting: smash straight through
+            texts.push({x:x0+S*.3,y:this.gy(s.i)-L*.6,txt:'バキッ！',l:.7,col:DUO_COL[s.i]})}
+          else{o.done=2;s.v=0;s.stun=.8;s.crash++;tone(180,.2,0,'sawtooth',.1);tone(90,.25,0,'square',.08);burst(x0+S*.3,this.gy(s.i)-S*.3,16,false)}}}
+      // boost stars: grab one in the air
+      for(const b of s.bst){if(b.done)continue;if(b.m<s.d-1){b.done=1;continue}
+        if(s.air&&Math.abs(b.m-s.d)<.8&&Math.abs(s.h+L*.13-L*b.hk)<L*.17){ // only in the air: you have to jump for it
+          b.done=2;s.boost=SR_BT;s.stars++;sfx.star();
+          burst(x0,this.gy(s.i)-L*.1-L*b.hk,22,true);texts.push({x:x0,y:this.gy(s.i)-L*.75,txt:'ブースト！',l:1,big:1,col:'#ffb020'})}}
+      s.sc=s.d; // (if time runs out, the one further along wins)
+      if(s.d>=SR_LEN){s.d=SR_LEN;s.fin=1;
+        if(this.winner<0){this.winner=s.i;this.goalT=1.6;sfx.star();comboFanfare(30);
+          texts.push({x:W/2,y:this.gy(s.i)-L*.55,txt:'ゴール！',l:1.6,big:1,huge:1,col:DUO_COL[s.i]})}}}
+    // a short moment after the first one reaches the goal, the race ends
+    if(this.goalT>0){this.goalT-=dt;if(this.goalT<=0){left=0}}},
+  sx(s,m){return W*.28+(m-s.d)*this.pxm()},
+  resLines(s){return s.fin?['ゴール！',`${s.t.toFixed(1)}びょう`]:[`あと ${Math.ceil(SR_LEN-s.d)}m`,`ほし ${s.stars}こ・ぶつかった ${s.crash}かい`]},
+  draw(){
+    const L=this.lane();
+    for(const s of this.st){const gy=this.gy(s.i),top=gy-L;
+      g.save();g.beginPath();g.rect(0,top,W,L+H*.04);g.clip();
+      // lane: sky tinted with the player colour, far trees (slow), snow ground, distance posts, goal banner
+      const gr=g.createLinearGradient(0,top,0,gy);gr.addColorStop(0,'rgba(10,24,60,.55)');gr.addColorStop(1,s.i?'rgba(61,139,253,.3)':'rgba(255,90,78,.3)');
+      g.fillStyle=gr;g.fillRect(0,top,W,L);
+      for(let k=-1;k<9;k++){const x=((k*W/7-s.d*this.pxm()*.3)%(W*8/7)+W*8/7)%(W*8/7)-W/14;drawObstacle(g,'tree',x,gy-L*.12,L*.55)}
+      g.fillStyle='#eef5ff';g.fillRect(0,gy-L*.12,W,L*.12+H*.04);
+      for(let m=Math.floor((s.d-20)/10)*10;m<s.d+40;m+=10){if(m<0||m>SR_LEN)continue;const x=this.sx(s,m);
+        g.fillStyle='rgba(60,80,120,.5)';g.fillRect(x-2,gy-L*.2,4,L*.12);g.textAlign='center';g.textBaseline='middle';outlined(m+'m',x,gy-L*.27,S*.14,'#fff')}
+      {const x=this.sx(s,SR_LEN);if(x<W+S){const c=L*.06;for(let k=0;k<12;k++)for(let j=0;j<2;j++){g.fillStyle=(k+j)%2?'#111':'#fff';g.fillRect(x+j*c,gy-L*.12-c*(k+1),c,c)}
+        outlined('ゴール',x+c,gy-L*.12-c*13.5,S*.22,'#ffe14d')}}
+      for(const o of s.obs){if(o.done===2)continue;const x=this.sx(s,o.m);if(x<-S||x>W+S)continue;drawObstacle(g,'snowman',x,gy-L*.1,L*.5)}
+      // boost stars: glowing, spinning a little
+      for(const b of s.bst){if(b.done===2)continue;const x=this.sx(s,b.m);if(x<-S||x>W+S)continue;const y=gy-L*.1-L*b.hk+Math.sin(elapsed*4+b.m)*L*.03;
+        g.fillStyle='rgba(255,200,60,.3)';g.beginPath();g.arc(x,y,L*.13,0,7);g.fill();
+        g.save();g.translate(x,y);g.rotate(Math.sin(elapsed*3+b.m)*.3);star(g,0,0,L*.09,'#ffe14d');g.restore()}
+      // the sleigh (wobbles after a crash, rainbow glow while boosting); a ★ cue when a snowman is coming
+      const sz=L*.4,px=this.sx(s,s.d),sy=gy-L*.1-s.h-sz*.34;
+      if(s.boost>0)for(let k=0;k<2;k++)parts.push({x:px-sz*.8,y:sy+(Math.random()-.5)*sz*.5,vx:-300-Math.random()*200,vy:(Math.random()-.5)*60,l:.4,c:RAINBOW[Math.floor(Math.random()*6)],r:3+Math.random()*4});
+      else if(Math.random()<.4)parts.push({x:px-sz,y:gy-L*.12,vx:-200-Math.random()*150,vy:-Math.random()*60,l:.35,c:'#fff',r:3});
+      if(s.stun>0){g.save();g.translate(px,sy);g.rotate(Math.sin(elapsed*30)*.15);drawSleigh(g,0,0,sz,1,imgs[s.c],true);g.restore()}
+      else if(s.boost>0){g.save();g.shadowColor=`hsl(${(elapsed*360)%360},100%,65%)`;g.shadowBlur=30;drawSleigh(g,px,sy,sz,1,imgs[s.c],true);g.restore()}
+      else drawSleigh(g,px,sy,sz,1,imgs[s.c],true);
+      const nx=s.obs.find(o=>!o.done&&o.m>s.d),tt=nx&&s.v>0?(nx.m-s.d)/s.v:9;
+      if(mode==='play'&&!s.air&&!s.fin&&s.stun<=0&&s.boost<=0&&nx&&tt<.75&&tt>.15){const r=L*.09;starBtn(px+sz*.2,sy-L*.38,r,Math.sin(elapsed*16)>0)}
+      g.restore();
+      this.badge(S*.7,top+L*.18,s.i,.75);
+      if(s.fin)outlined('ゴール！',W*.6,top+L*.3,S*.36,'#ffe14d')}
+    // course map: both sleighs' positions on one line
+    {const y=H*.16,x0=W*.18,x1=W*.82;g.fillStyle='rgba(5,12,32,.6)';rrect(g,x0-S*.3,y-S*.2,x1-x0+S*.6,S*.4,S*.2);g.fill();
+      g.fillStyle='rgba(255,255,255,.6)';g.fillRect(x0,y-2,x1-x0,4);star(g,x1,y,S*.14,'#f6c445');
+      for(const s of this.st){g.fillStyle=DUO_COL[s.i];g.beginPath();g.arc(x0+(x1-x0)*s.d/SR_LEN,y+(s.i?5:-5),S*.11,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=2;g.stroke()}}
+    this.drawOverlays()}
+});
+const GAMES=[Catch,Chimney,Race,Rhythm,Survivor,Puzzle,Tree,Duel,Grab,SledRace];
+const RANKED=GAMES.filter(gm=>!gm.duo); // the 2-player game has no ranking
 const G=()=>GAMES[gi];
 
 /* ---------- screens ---------- */
@@ -1823,8 +2085,8 @@ const COVERS=GAMES.map(gm=>{const im=new Image();im.src='img/cover_'+gm.id+'.png
 const BOARD_SEC=8;let boardPage=0,boardT=0;
 function renderBoards(slide){
   // 3 cards per page: game name, cover on top, then 1位 (left) and 2位・3位 small (right)
-  const el=$('boards'),pages=Math.ceil(GAMES.length/PER_PAGE),pg=boardPage%pages;
-  el.innerHTML=GAMES.slice(pg*PER_PAGE,pg*PER_PAGE+PER_PAGE).map(gm=>{
+  const el=$('boards'),pages=Math.ceil(RANKED.length/PER_PAGE),pg=boardPage%pages;
+  el.innerHTML=RANKED.slice(pg*PER_PAGE,pg*PER_PAGE+PER_PAGE).map(gm=>{
     const i=GAMES.indexOf(gm),cv=COVERS[i],L=sortRank(getRank(gm.id));
     const icon=r=>gm.id==='rhythm'?`<span class="dif">${'★'.repeat((+r.c||0)+1)}</span>`:`<img src="${CH[r.c]?.img||''}" alt="">`;
     const first=L[0]?`<div class="first"><span class="crown">👑</span>${icon(L[0])}<span class="who"><span class="nm">No.${esc(L[0].id)}</span><span class="s">${fmt(+L[0].s||0)}</span></span></div>`
@@ -1836,11 +2098,21 @@ function renderBoards(slide){
   if(slide){el.classList.remove('slideL');void el.offsetWidth;el.classList.add('slideL')}
 }
 const PER_PAGE=3;let gpageNow=0;
-$('gcards').innerHTML=GAMES.map((gm,i)=>`<button class="card" data-g="${i}"><canvas width="320" height="220"></canvas><b>${gm.name}</b><span class="t">${gm.desc}</span></button>`).join('');
+// first the players pick 1 or 2 players; the game list then shows only the games for that many players
+let players=1,psel=0,plist=[];
+$('pcards').innerHTML=[1,2].map(n=>`<button class="card" data-p="${n}"><div class="pics">${CH.filter((c,i)=>n===1?i===0:i!==1).map(c=>`<img src="${fullSrc(c)}" alt="">`).join('')}</div>`+
+  `<div class="pps">${n===1?'<span class="pp" style="background:#ff5a4e">1P</span>':'<span class="pp" style="background:#ff5a4e">1P</span><span class="pp" style="background:#3d8bfd">2P</span>'}</div><b>${n===1?'ひとりで':'ふたりで'}</b></button>`).join('');
+$('pcards').querySelectorAll('.card').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();choosePlayers(+b.dataset.p)}));
+function renderGames(){
+  plist=GAMES.filter(gm=>!!gm.duo===(players===2));
+  $('gcards').innerHTML=plist.map(gm=>`<button class="card" data-g="${GAMES.indexOf(gm)}"><canvas width="320" height="220"></canvas><b>${gm.name}</b><span class="t">${gm.desc}</span></button>`).join('');
+  $('gcards').querySelectorAll('.card').forEach((b,k)=>b.addEventListener('click',e=>{e.stopPropagation();gsel=k;toChar()}));
+  gpageNow=0;drawThumbs();
+}
 // the cursor stops: the cards, then the もどる button next to けってい
-const stops=box=>[...$(box).querySelectorAll('.card'),$(box==='gcards'?'backG':'backC')];
-function drawThumbs(){$('gcards').querySelectorAll('canvas').forEach((c,i)=>{const x=c.getContext('2d');x.clearRect(0,0,320,220);GAMES[i].thumb(x,320,220)})}
-[...imgs,...Object.values(ART),...rides.filter(Boolean)].forEach(i=>i.addEventListener('load',drawThumbs));drawThumbs();
+const stops=box=>[...$(box).querySelectorAll('.card'),$(box==='gcards'?'backG':box==='pcards'?'backP':'backC')];
+function drawThumbs(){$('gcards').querySelectorAll('.card').forEach(b=>{const x=b.querySelector('canvas').getContext('2d');x.clearRect(0,0,320,220);GAMES[+b.dataset.g].thumb(x,320,220)})}
+[...imgs,...Object.values(ART),...rides.filter(Boolean)].forEach(i=>i.addEventListener('load',drawThumbs));renderGames();
 function renderChars(){
   const gm=G();
   // the rhythm game picks a difficulty here instead of a character
@@ -1866,20 +2138,26 @@ function mark(box,i){
   stops(box).forEach((c,k)=>c.classList.toggle('sel',k===i));
   if(box!=='gcards')return;
   // show only the page that holds the highlighted card (もどる keeps the current page); slide when the page changes
-  const pages=Math.ceil(GAMES.length/PER_PAGE),pg=i<GAMES.length?Math.floor(i/PER_PAGE):gpageNow,el=$('gcards');
+  const pages=Math.ceil(plist.length/PER_PAGE),pg=i<plist.length?Math.floor(i/PER_PAGE):gpageNow,el=$('gcards');
   if(pg!==gpageNow){el.classList.remove('slideL','slideR');void el.offsetWidth;el.classList.add(pg>gpageNow?'slideL':'slideR')}
   gpageNow=pg;
   el.querySelectorAll('.card').forEach((c,k)=>c.classList.toggle('off',Math.floor(k/PER_PAGE)!==pg));
   $('gpage').innerHTML=(pg>0?'<span class="more">◀</span>':'')+Array.from({length:pages},(_,k)=>`<i class="${k===pg?'on':''}"></i>`).join('')+(pg<pages-1?'<span class="more">▶ つぎへ</span>':'');
 }
 function toWait(){mode='wait';myId=null;boardPage=0;boardT=0;renderBoards();show('oWait');playTitle()}
-function toGame(){audio();mode='gsel';autoT=AUTO_SEC;if(gsel>GAMES.length-1)gsel=0;mark('gcards',gsel);show('oGame');playTitle()}
-function toChar(){mode='csel';autoT=AUTO_SEC;gi=gsel;getMusic(GAMES[gsel].id);if(sel>2)sel=0;
+function toPlayers(){audio();mode='psel';autoT=AUTO_SEC;mark('pcards',psel);show('oMode');playTitle()}
+function choosePlayers(n){if(n!==players||!plist.length){players=n;renderGames()}gsel=0;toGame()}
+function toGame(){audio();mode='gsel';autoT=AUTO_SEC;if(gsel>plist.length-1)gsel=0;mark('gcards',gsel);show('oGame');playTitle()}
+function toChar(){
+  gi=GAMES.indexOf(plist[gsel]);
+  if(G().duo){getMusic(G().id);start(0);return} // 2-player games pick characters on their own split screen
+  mode='csel';autoT=AUTO_SEC;getMusic(G().id);if(sel>2)sel=0;
   $('oSel').querySelector('h2').textContent=G().selTitle||'だれと あそぶ？';renderChars();show('oSel');playTitle()}
 function start(i){
   ch=i;score=0;combo=0;maxCombo=0;hits=0;left=G().sec;cnt=3;lastCnt=3;parts=[];texts=[];
   p.frz=0;p.say='';p.sayT=0;p.sq=0;moodT=0;gauge=0;spT=0;fullT=0;cutT=0;startT=0;prizeShown=false;
   G().init();mode='count';show('');stopMusic(false);
+  $('sc').style.display=$('combo').style.display=G().duo?'none':'';
   $('hud').style.display='flex';$('sp').style.display=G().noSp?'none':'grid';$('quitBtn').style.display='flex';updHud();updSp();sfx.beep(false);
 }
 let lastCnt=4;
@@ -1890,6 +2168,7 @@ function quit(){
   toWait();
 }
 function finish(){
+  if(G().duo){G().end();return}
   stopMusic(false);G().stop?.();
   mode='end';endT=0;spT=0;$('hud').style.display='none';$('sp').style.display='none';$('quitBtn').style.display='none';sfx.end();
   const gm=G(),no=load('xmas-no',0)+1;save('xmas-no',no);myId=no;
@@ -1935,12 +2214,12 @@ function update(dt){
   if(lock&&!anyHeld())lock=false;
   for(const f of flakes){f.y+=f.v*dt;if(f.y>1){f.y=0;f.x=Math.random()}}
   p.sq=Math.max(0,p.sq-dt*4);if(p.sayT>0)p.sayT-=dt;
-  if(mode==='wait'||mode==='gsel'||mode==='csel'||mode==='end'){
+  if(mode==='wait'||mode==='psel'||mode==='gsel'||mode==='csel'||mode==='end'){
     sleigh.x+=sleigh.dir*dt*.1;sleighEdge();
   }
-  if(mode==='wait'){boardT+=dt;if(boardT>=BOARD_SEC){boardT=0;boardPage=(boardPage+1)%Math.ceil(GAMES.length/PER_PAGE);renderBoards(true)}}
+  if(mode==='wait'){boardT+=dt;if(boardT>=BOARD_SEC){boardT=0;boardPage=(boardPage+1)%Math.ceil(RANKED.length/PER_PAGE);renderBoards(true)}}
   // nobody touching the select screens for a while: back to the waiting screen
-  if(mode==='gsel'||mode==='csel'){
+  if(mode==='psel'||mode==='gsel'||mode==='csel'){
     autoT-=dt;if(autoT<=0)toWait();
     if(pend&&performance.now()-pend.at>PEND_MS){const d=pend.dir;pend=null;moveCursor(d)}
     // (picking is done with the yellow ★ key; holding blue/red no longer picks, so a child holding a button can't pick by accident)
@@ -1952,9 +2231,10 @@ function update(dt){
     texts.push({x:W/2,y:H*.45,txt:'スペシャルシール ゲット！',l:2.4,big:1,huge:1,col:'#ff4d6d'});comboFanfare(40);sfx.star();setTimeout(()=>sfx.star(),200)}
   if(mode==='count'){
     G().update(dt,false);
+    if(G().holdCount?.()){}else{ // (the duel holds the countdown while the players pick)
     cnt-=dt;const c=Math.ceil(cnt);
     if(c!==lastCnt&&c>0){lastCnt=c;sfx.beep(false)}
-    if(cnt<=0){mode='play';lastCnt=4;elapsed=0;startT=.9;sfx.beep(true);G().begin?.();if(!G().ownMusic&&!playMusic(G().id))setTimeout(jingle,250)}
+    if(cnt<=0){mode='play';lastCnt=4;elapsed=0;startT=.9;sfx.beep(true);G().begin?.();if(!G().ownMusic&&!playMusic(G().id))setTimeout(jingle,250)}}
   }else if(mode==='play'&&cutT>0){
     // the special-move name band is showing: everything waits, so it never gets in the way
   }else if(mode==='play'){
@@ -1984,6 +2264,7 @@ function draw(){
   for(const f of flakes){g.beginPath();g.arc(f.x*W+Math.sin(elapsed+f.w)*12,f.y*H,f.r,0,7);g.fill()}
   g.globalAlpha=1;
   if(mode==='count'||mode==='play'){G().draw();drawComboFx()}
+  else if(mode==='end'&&G().duo)G().draw();
   else drawSleigh(g,sleigh.x*W,H*.2,Math.min(W,H)*.09,sleigh.dir);
   for(const q of parts){g.globalAlpha=Math.max(0,q.l/.8);g.fillStyle=q.c;g.beginPath();g.arc(q.x,q.y,q.r,0,7);g.fill()}
   g.globalAlpha=1;g.textAlign='center';g.textBaseline='middle';
@@ -2006,7 +2287,7 @@ function draw(){
     const tip=TIPS[ch][G().id];g.font=fontOf(S*.15,false);
     outlined(tip,W/2,Math.max(150,H*.18),Math.min(S*.15,S*.15*W*.8/g.measureText(tip).width),'#ffe14d','#3a2418');
   }
-  if(mode==='count'){
+  if(mode==='count'&&!G().holdCount?.()){
     const c=Math.ceil(cnt),f=cnt-Math.floor(cnt);
     // one dark panel behind the picture demo and every hint line, so they read clearly over any game scene
     const pw=Math.min(W*.9,S*7.6),pt=H*.5-S*.62*1.35,pb=H*.84;
@@ -2028,7 +2309,7 @@ function draw(){
    Loops every 1.6 s just above the hint lines. */
 function drawDemo(id,t){
   const cx=W/2,cy=H*.5,r=Math.min(W,H)*.04,k=(t%1.6)/1.6,u=S*.62;
-  if(id==='catch'){
+  if(id==='catch'||id==='grab'){
     // blue = move left, red = move right
     const leftNow=k<.5,ph=(k%.5)/.5,off=(leftNow?-1:1)*u*.7*Math.sin(ph*Math.PI);
     arrowBtn(cx-u*1.9,cy,r,-1,leftNow);arrowBtn(cx+u*1.9,cy,r,1,!leftNow);
@@ -2051,7 +2332,7 @@ function drawDemo(id,t){
     if(flying){const q=Math.min(1,(k-.6)/.3);drawOrnament(g,lx,ly-(ly-(cy-u*.8+rr*1.8))*q,rr,0)}else drawOrnament(g,lx,ly,rr,0);
     if(k>.9){star(g,cx-u*.8+2*rr*2.1,cy-u*.8,u*.25,'#f6c445')}
     g.save();g.translate(lx,ly);g.rotate(ang+Math.PI/2);g.fillStyle='#f6c445';g.beginPath();g.moveTo(0,-rr*2.4);g.lineTo(-rr*.5,-rr*1.4);g.lineTo(rr*.5,-rr*1.4);g.fill();g.restore();
-  }else if(id==='tree'){
+  }else if(id==='tree'||id==='duel'){
     // blue and red flash in turn, fast, and the little tree shoots up
     const on=Math.floor(t*8)%2,gh=u*(.3+k*1.1),base=cy+u*.75;
     arrowBtn(cx-u*1.9,cy+u*.3,r,-1,on===0);arrowBtn(cx+u*1.9,cy+u*.3,r,1,on===1);
@@ -2086,20 +2367,22 @@ function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;pollPads();updat
 requestAnimationFrame(loop);
 
 /* ---------- input ---------- */
-let custom=load('xmas-keys',null),learn=null,pend=null;
+let custom=load('xmas-keys',null),custom2=load('xmas-keys2',null),learn=null,pend=null;
 const PEND_MS=150; // a second button within this time counts as "both together"
 // after a screen change, ignore buttons until every button has been let go
 let lock=false;
 function anyHeld(){for(const c in keys)if(keys[c])return true;return false}
 function moveCursor(dir){
-  const box=mode==='gsel'?'gcards':'ccards';
+  const box=mode==='psel'?'pcards':mode==='gsel'?'gcards':'ccards';
   const n=stops(box).length;
-  if(mode==='gsel'){gsel=(gsel+dir+n)%n;mark(box,gsel)}else{sel=(sel+dir+n)%n;mark(box,sel)}
+  if(mode==='psel'){psel=(psel+dir+n)%n;mark(box,psel)}
+  else if(mode==='gsel'){gsel=(gsel+dir+n)%n;mark(box,gsel)}else{sel=(sel+dir+n)%n;mark(box,sel)}
   sfx.move();
 }
 function decide(){
   sfx.beep(true);
-  if(mode==='gsel')gsel===GAMES.length?(gsel=0,toWait()):toChar();
+  if(mode==='psel')psel===2?(psel=0,toWait()):choosePlayers(psel+1);
+  else if(mode==='gsel')gsel===plist.length?(gsel=0,toPlayers()):toChar();
   else if(mode==='csel')sel===3?(sel=0,toGame()):start(sel);
 }
 // keyboard keys plus gamepad inputs (see pollPads: "PadB<n>" = gamepad button n, "PadLeft"/"PadRight" = stick or d-pad)
@@ -2107,21 +2390,30 @@ function decide(){
 const LC=['ArrowLeft','KeyA','PadB0','PadB14','PadLeft'],RC=['ArrowRight','KeyC','KeyD','PadB1','PadB15','PadRight'],SC=['Enter','NumpadEnter','Space','KeyB'];
 // a button registered in "ボタンせってい" always wins over the defaults (so a pad's button 0 can be set as red, etc.)
 const mine=c=>custom&&(c===custom.L||c===custom.R||c===custom.D);
-const codeL=c=>mine(c)?c===custom.L:LC.includes(c);
-const codeR=c=>mine(c)?c===custom.R:RC.includes(c);
+/* 2P buttons (the 2-player game only): registered in "2Pボタンせってい", or by default J / K / L and a second gamepad.
+   A browser cannot tell two keyboards apart, so the 2P controller must send different keys from the 1P one. */
+const LC2=['KeyJ','Pad2B0','Pad2B14','Pad2Left'],RC2=['KeyL','Pad2B1','Pad2B15','Pad2Right'],SC2=['KeyK'];
+const mine2=c=>custom2&&(c===custom2.L||c===custom2.R||c===custom2.D);
+// -1 blue / 1 red / 0 ★ for a 2P button, null for anything else
+const p2Dir=c=>mine2(c)?(c===custom2.L?-1:c===custom2.R?1:0):mine(c)?null:LC2.includes(c)?-1:RC2.includes(c)?1:SC2.includes(c)?0:null;
+const p1Key=c=>mine(c)||LC.includes(c)||RC.includes(c)||SC.includes(c);
+const codeL=c=>p2Dir(c)===null&&(mine(c)?c===custom.L:LC.includes(c));
+const codeR=c=>p2Dir(c)===null&&(mine(c)?c===custom.R:RC.includes(c));
 // the 3rd key (yellow ★): start / pick / back, and the special move in the catch game. Enter and Space also work.
-const codeD=c=>mine(c)?c===custom.D:SC.includes(c);
+const codeD=c=>p2Dir(c)===null&&(mine(c)?c===custom.D:SC.includes(c));
 /* ---------- gamepad: many USB arcade-button kits show up as a game controller, not a keyboard ----------
    Each frame, changes in pad buttons are turned into the same keydown/keyup events the keyboard sends,
    so every screen (and the button-setup screen) works with them unchanged. */
 const padPrev={};
 function pollPads(){
   let pads;try{pads=navigator.getGamepads?navigator.getGamepads():[]}catch(e){return}
-  const now={};
+  const now={};let n=0;
   for(const pd of pads){
     if(!pd)continue;
-    pd.buttons.forEach((b,i)=>{if(b.pressed)now['PadB'+i]=1});
-    const ax=pd.axes[0]||0;if(ax<-.5)now.PadLeft=1;if(ax>.5)now.PadRight=1;
+    // the first pad sends PadB…, a second pad Pad2B… (so two pads can be told apart in the 2-player game)
+    const pre=n++?'Pad2':'Pad';
+    pd.buttons.forEach((b,i)=>{if(b.pressed)now[pre+'B'+i]=1});
+    const ax=pd.axes[0]||0;if(ax<-.5)now[pre+'Left']=1;if(ax>.5)now[pre+'Right']=1;
   }
   for(const c of new Set([...Object.keys(now),...Object.keys(padPrev)])){
     if(!!now[c]===!!padPrev[c])continue;
@@ -2132,6 +2424,8 @@ function pollPads(){
 function isL(){for(const c in keys)if(keys[c]&&codeL(c))return true;return false}
 function isR(){for(const c in keys)if(keys[c]&&codeR(c))return true;return false}
 function isD(){for(const c in keys)if(keys[c]&&codeD(c))return true;return false}
+const held2=d=>{for(const c in keys)if(keys[c]&&p2Dir(c)===d)return true;return false};
+const isL2=()=>held2(-1),isR2=()=>held2(1),isD2=()=>held2(0);
 const keyCode=e=>e.code||e.key;
 addEventListener('keydown',e=>{
   const k=keyCode(e);
@@ -2141,24 +2435,31 @@ addEventListener('keydown',e=>{
     // three steps: blue (left) -> red (right) -> yellow ★ (けってい); each must be a different key
     const used=[learn.L,learn.R].filter(Boolean);
     if(used.includes(k)){$('keyMsg').textContent='さっきと おなじ ボタンです。べつの ボタンを おしてください';return}
-    if(learn.step===0){learn.L=k;learn.step=1;$('keyMsg').textContent='つぎに あかい ボタン（みぎ）を おしてください'}
-    else if(learn.step===1){learn.R=k;learn.step=2;$('keyMsg').textContent='さいごに ★の きいろい ボタン（けってい）を おしてください'}
-    else{custom={L:learn.L,R:learn.R,D:k};save('xmas-keys',custom);learn=null;$('keyMsg').textContent='せっていしました！';setTimeout(toWait,1200)}
+    // 1P and 2P must use different buttons
+    if(learn.p2?p1Key(k):mine2(k)){$('keyMsg').textContent=learn.p2?'1Pと おなじ ボタンです。2Pの コントローラーで おしてください（2Pは 1Pと ちがう キーを おくる せっていに してください）':'2Pの ボタンです。1Pの コントローラーで おしてください';return}
+    const who=learn.p2?'2Pの ':'';
+    if(learn.step===0){learn.L=k;learn.step=1;$('keyMsg').textContent=`つぎに ${who}あかい ボタン（みぎ）を おしてください`}
+    else if(learn.step===1){learn.R=k;learn.step=2;$('keyMsg').textContent=`さいごに ${who}★の きいろい ボタン（けってい）を おしてください`}
+    else{const set={L:learn.L,R:learn.R,D:k};if(learn.p2){custom2=set;save('xmas-keys2',set)}else{custom=set;save('xmas-keys',set)}
+      learn=null;$('keyMsg').textContent='せっていしました！';setTimeout(toWait,1200)}
     return;
   }
   if(e.key==='Escape'){mode==='play'||mode==='count'?quit():toWait();return}
   if(mode==='bgm')return;
   // browsers only allow sound after a first key or click: start the title music then
   if(!e.repeat){audio();playTitle()}
-  const L=codeL(k),R=codeR(k),St=codeD(k)&&!L&&!R;
-  if(L||R||St)e.preventDefault();
+  const L=codeL(k),R=codeR(k),St=codeD(k)&&!L&&!R,P2=p2Dir(k);
+  if(L||R||St||P2!==null)e.preventDefault();
   // a real new press is anything that is not the keyboard's auto-repeat,
   // so a lost keyup can never leave a button "stuck"
   const fresh=!e.repeat;keys[k]=true;
   if(!fresh)return;
+  // the 2-player game: each player's buttons go to their own half
+  if(G().duo&&(mode==='count'||mode==='play')){if(P2!==null)G().input(1,P2);else if(L||R||St)G().input(0,L?-1:R?1:0);return}
+  if(P2!==null)return; // 2P buttons do nothing anywhere else
   if(lock&&mode!=='play'&&mode!=='count')return;
-  if(mode==='wait'&&St){toGame();return}
-  if(mode==='gsel'||mode==='csel'){
+  if(mode==='wait'&&St){toPlayers();return}
+  if(mode==='psel'||mode==='gsel'||mode==='csel'){
     autoT=AUTO_SEC;
     // blue/red move the cursor; holding one (see update), pressing both together, or Enter decides.
     // A single press waits a moment so a slightly-off "both" press is not taken as a move.
@@ -2176,7 +2477,7 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>{keys[keyCode(e)]=false;if(!anyHeld())lock=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
-$('oWait').addEventListener('click',e=>{if(!e.target.closest('#tools'))toGame()});
+$('oWait').addEventListener('click',e=>{if(!e.target.closest('#tools'))toPlayers()});
 addEventListener('pointerdown',()=>{audio();playTitle()});
 /* ---------- BGM settings (staff) ---------- */
 function renderBgm(){
@@ -2216,12 +2517,13 @@ function bgmButtons(){
 }
 $('bgmBtn').addEventListener('click',e=>{e.stopPropagation();audio();stopMusic(true);mode='bgm';renderBgm();show('oBgm')});
 $('bgmClose').addEventListener('click',e=>{e.stopPropagation();stopMusic(true);toWait()});
-$('gcards').querySelectorAll('.card').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();gsel=+b.dataset.g;toChar()}));
-$('backG').addEventListener('click',e=>{e.stopPropagation();gsel=0;toWait()});
+$('backG').addEventListener('click',e=>{e.stopPropagation();gsel=0;toPlayers()});
+$('backP').addEventListener('click',e=>{e.stopPropagation();psel=0;toWait()});
 $('backC').addEventListener('click',e=>{e.stopPropagation();sel=0;toGame()});
 $('quitBtn').addEventListener('click',e=>{e.stopPropagation();if(mode==='play'||mode==='count')quit()});
 $('oEnd').addEventListener('click',()=>{if(endT>1)toWait()});
-$('keys').addEventListener('click',e=>{e.stopPropagation();learn={step:0};$('keyMsg').textContent='あおい ボタン（ひだり）を おしてください';show('oKey')});
+$('keys2').addEventListener('click',e=>{e.stopPropagation();learn={step:0,p2:true};$('keyTitle').textContent='2P ボタン せってい';$('keyMsg').textContent='2Pの あおい ボタン（ひだり）を おしてください';show('oKey')});
+$('keys').addEventListener('click',e=>{e.stopPropagation();learn={step:0};$('keyTitle').textContent='ボタン せってい';$('keyMsg').textContent='あおい ボタン（ひだり）を おしてください';show('oKey')});
 $('snd').addEventListener('click',e=>{e.stopPropagation();muted=!muted;audio();sndLabel();save('xmas-mute',muted);if(muted)stopMusic(true);else playTitle()});
 $('fs').addEventListener('click',e=>{e.stopPropagation();try{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{})}catch(x){}});
 let clrArm=0;
