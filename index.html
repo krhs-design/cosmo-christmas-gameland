@@ -2112,7 +2112,7 @@ function renderBoards(slide){
 const PER_PAGE=3;let gpageNow=0;
 // first the players pick 1 or 2 players; the game list then shows only the games for that many players
 let players=1,psel=0,plist=[];
-$('pcards').innerHTML=[1,2].map(n=>`<button class="card" data-p="${n}"><div class="pics">${CH.filter((c,i)=>n===1?i===0:i!==1).map(c=>`<img src="${fullSrc(c)}" alt="">`).join('')}</div>`+
+$('pcards').innerHTML=[1,2].map(n=>`<button class="card" data-p="${n}"><div class="pics">${CH.filter((c,i)=>n===1?i===0:i!==0).map(c=>`<img src="${fullSrc(c)}" alt="">`).join('')}</div>`+
   `<div class="pps">${n===1?'<span class="pp" style="background:#ff5a4e">1P</span>':'<span class="pp" style="background:#ff5a4e">1P</span><span class="pp" style="background:#3d8bfd">2P</span>'}</div><b>${n===1?'ひとりで':'ふたりで'}</b></button>`).join('');
 $('pcards').querySelectorAll('.card').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();choosePlayers(+b.dataset.p)}));
 function renderGames(){
